@@ -8,12 +8,8 @@ import {
   Sun,
   Moon,
   LayoutDashboard,
-  ChevronDown,
   X,
   User,
-  Menu,
-  LogIn,
-  UserPlus,
   Package,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
@@ -23,7 +19,6 @@ import { cn } from '../../utils/cn';
 import Link from 'next/link';
 import {
   SignInButton,
-  SignUpButton,
   Show,
   UserButton,
   useUser,
@@ -46,7 +41,6 @@ export function Header() {
     setFilters,
     orders,
   } = useStore();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchActive, setSearchActive] = useState(false);
   const [cartBounce, setCartBounce] = useState(false);
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -68,26 +62,15 @@ export function Header() {
     <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/90">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-2 sm:gap-4">
-          {/* Mobile Menu Trigger & Brand */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open mobile menu"
-              className="lg:hidden h-9 w-9 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-
-            {/* Brand */}
-            <Link href="/" className="flex-shrink-0 flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-slate-100 flex items-center justify-center">
-                <ShoppingBag className="w-4 h-4 text-white dark:text-slate-900" />
-              </div>
-              <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-                Luminary
-              </span>
-            </Link>
-          </div>
+          {/* Brand */}
+          <Link href="/" className="flex-shrink-0 flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-slate-100 flex items-center justify-center">
+              <ShoppingBag className="w-4 h-4 text-white dark:text-slate-900" />
+            </div>
+            <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+              Luminary
+            </span>
+          </Link>
 
           {/* Category Nav (Desktop) */}
           <nav className="hidden lg:flex items-center gap-1">
@@ -329,205 +312,6 @@ export function Header() {
           )}
         </AnimatePresence>
       </div>
-
-      {/* Mobile Navigation Drawer */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm dark:bg-black/60 lg:hidden"
-            />
-            <motion.div
-              initial={{ x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
-              transition={{ type: 'spring', stiffness: 350, damping: 40 }}
-              className="fixed left-0 top-0 bottom-0 z-50 w-80 max-w-[85vw] flex flex-col bg-white dark:bg-zinc-900 shadow-2xl overflow-y-auto lg:hidden"
-            >
-              {/* Drawer Header */}
-              <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-100 dark:border-zinc-800">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-slate-100 flex items-center justify-center">
-                    <ShoppingBag className="w-4 h-4 text-white dark:text-slate-900" />
-                  </div>
-                  <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-                    Luminary
-                  </span>
-                </div>
-                <button
-                  onClick={() => setMobileMenuOpen(false)}
-                  aria-label="Close menu"
-                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-zinc-800 transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Auth Section */}
-              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-800/30">
-                <Show when="signed-out">
-                  <div className="space-y-3">
-                    <div>
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                        Welcome to Luminary
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Sign in to view orders, track packages, and manage your wishlist.
-                      </p>
-                    </div>
-                    <div className="flex flex-col gap-2 pt-1">
-                      <SignInButton mode="modal">
-                        <Button
-                          className="w-full justify-center gap-2 text-xs h-9 font-medium"
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          <LogIn className="w-4 h-4" />
-                          Sign In
-                        </Button>
-                      </SignInButton>
-                      <SignUpButton mode="modal">
-                        <Button
-                          variant="outline"
-                          className="w-full justify-center gap-2 text-xs h-9 font-medium"
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          <UserPlus className="w-4 h-4" />
-                          Create Account
-                        </Button>
-                      </SignUpButton>
-                    </div>
-                  </div>
-                </Show>
-
-                <Show when="signed-in">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <UserButton />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                          {user?.fullName || user?.firstName || 'My Account'}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {user?.primaryEmailAddress?.emailAddress || ''}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </Show>
-              </div>
-
-              {/* Main Navigation Links */}
-              <div className="flex-1 px-4 py-4 space-y-6">
-                {/* Account / User quick links */}
-                <Show when="signed-in">
-                  <div>
-                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-2">
-                      Account
-                    </span>
-                    <div className="mt-2 space-y-1">
-                      <Link
-                        href="/orders"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center justify-between px-3 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <Package className="w-4 h-4 text-slate-500" />
-                          My Orders
-                        </span>
-                      </Link>
-                      {isAdmin && (
-                        <Link
-                          href="/admin"
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="flex items-center justify-between px-3 py-2 rounded-lg text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <LayoutDashboard className="w-4 h-4 text-slate-500" />
-                            Admin Dashboard
-                          </span>
-                          {pendingOrders > 0 && (
-                            <span className="h-4 px-1.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 text-[10px] font-bold">
-                              {pendingOrders}
-                            </span>
-                          )}
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                </Show>
-
-                {/* Categories */}
-                <div>
-                  <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-2">
-                    Categories
-                  </span>
-                  <div className="mt-2 space-y-1">
-                    <button
-                      onClick={() => {
-                        setFilters((p) => ({ ...p, selectedCategory: 'all' }));
-                        setMobileMenuOpen(false);
-                      }}
-                      className={cn(
-                        'flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left',
-                        filters.selectedCategory === 'all'
-                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                      )}
-                    >
-                      <span>All Products</span>
-                    </button>
-                    {CATEGORIES.map((cat) => (
-                      <button
-                        key={cat.id}
-                        onClick={() => {
-                          setFilters((p) => ({ ...p, selectedCategory: cat.name }));
-                          setMobileMenuOpen(false);
-                        }}
-                        className={cn(
-                          'flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left',
-                          filters.selectedCategory === cat.name
-                            ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                        )}
-                      >
-                        <span>{cat.name}</span>
-                        <span className="text-xs opacity-60">{cat.productCount}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer Controls */}
-              <div className="p-4 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/20 flex items-center justify-between">
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                  Theme
-                </span>
-                <button
-                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
-                >
-                  {theme === 'dark' ? (
-                    <>
-                      <Sun className="w-3.5 h-3.5 text-amber-500" />
-                      <span>Light Mode</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="w-3.5 h-3.5 text-slate-600" />
-                      <span>Dark Mode</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
     </header>
   );
 }
