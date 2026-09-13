@@ -1,0 +1,54 @@
+--- src/types/ecommerce.ts
++++ src/types/ecommerce.ts
+@@ -33,14 +33,19 @@
+ 
+ export interface OrderCustomer {
+   name: string;
+   email: string;
+   avatar?: string;
++  phone?: string;
+ }
+ 
+-export type OrderStatus = 'Pending' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled';
++export type OrderStatus = 'Confirmed' | 'Processing' | 'Shipped' | 'Out for Delivery' | 'Delivered' | 'Cancelled' | 'Pending';
+ export type PaymentStatus = 'Paid' | 'Pending' | 'Refunded';
+ 
+ export interface Order {
+   id: string;
++  userId?: string;
+   orderNumber: string;
+   customer: OrderCustomer;
+   items: CartItem[];
+   totalAmount: number;
+   status: OrderStatus;
+   paymentStatus: PaymentStatus;
+   shippingAddress: string;
++  city?: string;
++  postalCode?: string;
++  notes?: string;
++  paymentMethod?: string;
+   createdAt: string;
+ }
+--- src/db/schema.ts
++++ src/db/schema.ts
+@@ -21,11 +21,16 @@
+ // Orders Table
+ export const orders = pgTable('orders', {
+   id: text('id').primaryKey(),
++  userId: text('user_id'), // ID from Clerk, optional for guests
+   orderNumber: text('order_number').notNull().unique(),
+   customerName: text('customer_name').notNull(),
+   customerEmail: text('customer_email').notNull(),
++  customerPhone: text('customer_phone'),
+   totalAmount: decimal('total_amount', { precision: 10, scale: 2 }).notNull(),
+-  status: text('status').notNull().default('Pending'), // Pending, Processing, Shipped, Delivered, Cancelled
+-  paymentStatus: text('payment_status').notNull().default('Pending'), // Pending, Paid, Refunded
++  status: text('status').notNull().default('Confirmed'),
++  paymentStatus: text('payment_status').notNull().default('Pending'),
+   shippingAddress: text('shipping_address').notNull(),
++  city: text('city'),
++  postalCode: text('postal_code'),
++  notes: text('notes'),
++  paymentMethod: text('payment_method').notNull().default('Cash on Delivery'),
+   createdAt: timestamp('created_at').defaultNow().notNull(),
+ });
