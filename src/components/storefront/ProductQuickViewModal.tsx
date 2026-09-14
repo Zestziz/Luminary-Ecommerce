@@ -262,6 +262,7 @@ export function ProductQuickViewModal() {
                   <div className="pt-2">
                     <Link
                       href={`/products/${product.id}`}
+                      prefetch={true}
                       onClick={() => setQuickViewProduct(null)}
                       className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg border border-slate-200 dark:border-zinc-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-800 hover:text-slate-900 dark:hover:text-white transition-colors"
                     >

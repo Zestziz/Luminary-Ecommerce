@@ -65,6 +65,7 @@ export function Sidebar({
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
               onClick={onNavSelect}
               className={cn(
                 'relative w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',

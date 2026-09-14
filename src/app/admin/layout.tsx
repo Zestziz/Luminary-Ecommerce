@@ -67,7 +67,7 @@ export default function AdminLayout({
             >
               <Menu className="w-5 h-5" />
             </button>
-            <Link href="/" passHref>
+            <Link href="/" prefetch={true} passHref>
               <Button variant="ghost" size="sm" className="gap-1.5 text-sm">
                 <ArrowLeft className="w-4 h-4" />
                 <span className="hidden sm:inline">Storefront</span>

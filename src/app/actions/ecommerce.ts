@@ -62,6 +62,57 @@ export const getProducts = cache(async function getProducts(): Promise<Product[]
   }
 });
 
+export const getProductById = cache(async function getProductById(id: string): Promise<Product | null> {
+  try {
+    if (!isDbConfigured()) {
+      return MOCK_PRODUCTS.find((p) => p.id === id) || null;
+    }
+
+    const [p] = await db
+      .select({
+        id: products.id,
+        name: products.name,
+        sku: products.sku,
+        category: products.category,
+        price: products.price,
+        originalPrice: products.originalPrice,
+        rating: products.rating,
+        reviewCount: products.reviewCount,
+        stock: products.stock,
+        description: products.description,
+        images: products.images,
+        tags: products.tags,
+        isFeatured: products.isFeatured,
+        createdAt: products.createdAt,
+      })
+      .from(products)
+      .where(eq(products.id, id))
+      .limit(1);
+
+    if (!p) return null;
+
+    return {
+      id: p.id,
+      name: p.name,
+      sku: p.sku,
+      category: p.category,
+      price: parseFloat(p.price),
+      originalPrice: p.originalPrice ? parseFloat(p.originalPrice) : undefined,
+      rating: parseFloat(p.rating || '0'),
+      reviewCount: p.reviewCount || 0,
+      stock: p.stock,
+      description: p.description || '',
+      images: p.images || [],
+      tags: p.tags || [],
+      isFeatured: p.isFeatured || false,
+      createdAt: p.createdAt.toISOString(),
+    };
+  } catch (error) {
+    console.error(`Error fetching product ${id}:`, error);
+    return MOCK_PRODUCTS.find((p) => p.id === id) || null;
+  }
+});
+
 export async function addProduct(productData: Omit<Product, 'id' | 'createdAt'>) {
   try {
     const id = `p_${Date.now()}`;

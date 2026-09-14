@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { cache } from 'react';
 import { db } from '@/db';
 import { reviews, products } from '@/db/schema';
 import { eq, desc } from 'drizzle-orm';
@@ -9,7 +10,7 @@ import { Review } from '@/types/ecommerce';
 
 const isDbConfigured = () => !!process.env.DATABASE_URL;
 
-export async function getAllReviews(): Promise<Review[]> {
+export const getAllReviews = cache(async function getAllReviews(): Promise<Review[]> {
   try {
     if (!isDbConfigured()) return [];
     const raw = await db.query.reviews.findMany({
@@ -29,9 +30,9 @@ export async function getAllReviews(): Promise<Review[]> {
     console.error('Error fetching all reviews:', error);
     return [];
   }
-}
+});
 
-export async function getProductReviews(productId: string): Promise<Review[]> {
+export const getProductReviews = cache(async function getProductReviews(productId: string): Promise<Review[]> {
   try {
     if (!isDbConfigured()) return [];
     const raw = await db.query.reviews.findMany({
@@ -52,7 +53,7 @@ export async function getProductReviews(productId: string): Promise<Review[]> {
     console.error('Error fetching product reviews:', error);
     return [];
   }
-}
+});
 
 export async function submitReview(data: {
   productId: string;

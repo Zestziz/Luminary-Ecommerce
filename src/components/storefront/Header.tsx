@@ -63,7 +63,7 @@ export function Header() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-2 sm:gap-4">
           {/* Brand */}
-          <Link href="/" className="flex-shrink-0 flex items-center gap-2">
+          <Link href="/" prefetch={true} className="flex-shrink-0 flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-slate-100 flex items-center justify-center">
               <ShoppingBag className="w-4 h-4 text-white dark:text-slate-900" />
             </div>
@@ -215,7 +215,7 @@ export function Header() {
 
             {/* My Orders Button (Desktop) */}
             {isSignedIn && (
-              <Link href="/orders" passHref>
+              <Link href="/orders" prefetch={true} passHref>
                 <Button variant="ghost" size="sm" className="hidden sm:flex gap-1.5 text-xs">
                   <Package className="w-3.5 h-3.5" />
                   My Orders
@@ -225,7 +225,7 @@ export function Header() {
 
             {/* Admin Switcher (Desktop) */}
             {isAdmin && (
-              <Link href="/admin" passHref>
+              <Link href="/admin" prefetch={true} passHref>
                 <Button
                   variant="outline"
                   size="sm"
@@ -274,7 +274,7 @@ export function Header() {
 
             {/* Mobile Admin Icon Button */}
             {isAdmin && (
-              <Link href="/admin" passHref>
+              <Link href="/admin" prefetch={true} passHref>
                 <button
                   aria-label="Admin panel"
                   className="sm:hidden h-9 w-9 relative flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors"

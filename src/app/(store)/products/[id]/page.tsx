@@ -1,28 +1,56 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { getProducts } from '@/app/actions/ecommerce';
+import Link from 'next/link';
+import { getProductById } from '@/app/actions/ecommerce';
 import { getProductReviews } from '@/app/actions/reviews';
 import { ProductReviewSection } from '@/components/storefront/ProductReviewSection';
-import { Star, ShieldCheck, Truck, RefreshCw } from 'lucide-react';
+import { Star, ShieldCheck, Truck, RefreshCw, ChevronRight } from 'lucide-react';
 import { formatCurrency } from '@/utils/formatters';
 import { Badge } from '@/components/ui/Badge';
 import { AddToCartButton } from '@/components/storefront/AddToCartButton';
 
+async function ProductReviews({ productId }: { productId: string }) {
+  const reviews = await getProductReviews(productId);
+  return <ProductReviewSection productId={productId} initialReviews={reviews} />;
+}
+
+function ReviewsSkeleton() {
+  return (
+    <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 p-6 sm:p-8 space-y-6 animate-pulse">
+      <div className="h-6 w-48 bg-slate-200 dark:bg-zinc-800 rounded" />
+      <div className="space-y-4">
+        <div className="h-24 bg-slate-100 dark:bg-zinc-800/60 rounded-xl" />
+        <div className="h-24 bg-slate-100 dark:bg-zinc-800/60 rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params;
-  const products = await getProducts();
-  const product = products.find((p) => p.id === resolvedParams.id);
+  const product = await getProductById(resolvedParams.id);
 
   if (!product) {
     notFound();
   }
 
-  const reviews = await getProductReviews(product.id);
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-        {/* Product Hero */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        {/* Breadcrumb Navigation */}
+        <nav className="flex items-center gap-2 text-xs text-slate-500">
+          <Link href="/" prefetch={true} className="hover:text-slate-900 dark:hover:text-white transition-colors">
+            Home
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+          <span className="text-slate-400">{product.category}</span>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+          <span className="text-slate-900 dark:text-white font-medium truncate max-w-[240px]">
+            {product.name}
+          </span>
+        </nav>
+
+        {/* Product Hero Frame (Instant Static / Cached Shell) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12 bg-white dark:bg-zinc-900 p-6 sm:p-8 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 shadow-sm">
           {/* Images */}
           <div className="space-y-4">
@@ -56,7 +84,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                 </div>
                 <span className="text-sm text-slate-400">•</span>
                 <span className="text-sm text-slate-500 dark:text-slate-400">
-                  {reviews.length} reviews
+                  {product.reviewCount} {product.reviewCount === 1 ? 'review' : 'reviews'}
                 </span>
               </div>
 
@@ -96,8 +124,10 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
 
-        {/* Reviews Section */}
-        <ProductReviewSection productId={product.id} initialReviews={reviews} />
+        {/* Dynamic Reviews Section Streamed with Suspense */}
+        <Suspense fallback={<ReviewsSkeleton />}>
+          <ProductReviews productId={product.id} />
+        </Suspense>
       </div>
     </div>
   );
