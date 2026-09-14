@@ -9,6 +9,7 @@ import {
   Package,
   BarChart3,
   MessageSquare,
+  TicketPercent,
   Settings,
   ChevronLeft,
   ChevronRight,
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
   { href: '/admin/inventory', label: 'Inventory', icon: Package },
   { href: '/admin/reviews', label: 'Reviews', icon: MessageSquare },
+  { href: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
 ];
 

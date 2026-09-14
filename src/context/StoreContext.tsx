@@ -21,6 +21,7 @@ import {
   updateOrderStatus as updateOrderStatusAction,
   createOrder as createOrderAction,
 } from '@/app/actions/ecommerce';
+import { validateCouponCode } from '@/app/actions/coupons';
 
 interface StoreContextType {
   // Navigation & Theme
@@ -59,6 +60,11 @@ interface StoreContextType {
   wishlist: string[];
   toggleWishlist: (productId: string) => void;
   isWishlisted: (productId: string) => boolean;
+
+  // Coupons
+  appliedCoupon: { code: string; discountType: 'percentage' | 'fixed'; discountValue: number } | null;
+  applyCoupon: (code: string) => Promise<{ success: boolean; error?: string }>;
+  removeCoupon: () => void;
 
   // Orders
   orders: Order[];
@@ -101,6 +107,7 @@ export const StoreProvider: React.FC<{
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [wishlist, setWishlist] = useState<string[]>([]);
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountType: 'percentage' | 'fixed'; discountValue: number } | null>(null);
   const [orders, setOrders] = useState<Order[]>(initialOrders || []);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(!initialProducts);
@@ -295,6 +302,28 @@ export const StoreProvider: React.FC<{
 
   const isWishlisted = (productId: string) => wishlist.includes(productId);
 
+  // Coupon Operations
+  const applyCoupon = async (code: string) => {
+    try {
+      const res = await validateCouponCode(code);
+      if (res.success && res.data) {
+        setAppliedCoupon({
+          code: res.data.code,
+          discountType: res.data.discountType,
+          discountValue: res.data.discountValue,
+        });
+        return { success: true };
+      }
+      return { success: false, error: res.error || 'Invalid coupon' };
+    } catch (e) {
+      return { success: false, error: (e as Error).message };
+    }
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+  };
+
   // Order Operations
   const updateOrderStatus = async (orderId: string, status: OrderStatus) => {
     setOrders((prev) =>
@@ -368,6 +397,9 @@ export const StoreProvider: React.FC<{
         wishlist,
         toggleWishlist,
         isWishlisted,
+        appliedCoupon,
+        applyCoupon,
+        removeCoupon,
         orders,
         updateOrderStatus,
         createOrder,

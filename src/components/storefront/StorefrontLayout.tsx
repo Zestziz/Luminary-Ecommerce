@@ -7,6 +7,8 @@ import { ProductCatalog } from './ProductCatalog';
 import { ProductFilterSidebar } from './ProductFilterSidebar';
 import { Button } from '../ui/Button';
 import { useStore } from '../../context/StoreContext';
+import { AnnouncementBar } from './AnnouncementBar';
+import { Coupon } from '../../app/actions/coupons';
 
 const GUARANTEES = [
   { icon: <Truck className="w-5 h-5" />, title: 'Free Shipping', desc: 'On orders over ৳100' },
@@ -14,15 +16,12 @@ const GUARANTEES = [
   { icon: <ShieldCheck className="w-5 h-5" />, title: 'Secure Checkout', desc: '256-bit SSL encryption' },
 ];
 
-export function StorefrontLayout() {
+export function StorefrontLayout({ activeCoupon }: { activeCoupon: Coupon | null }) {
   const { setFilters } = useStore();
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-zinc-950">
-      {/* Announcement Banner */}
-      <div className="bg-slate-900 dark:bg-zinc-800 text-white text-center py-2 px-4 text-xs font-medium tracking-wide">
-        Free express shipping on orders over ৳100 · Use code <span className="font-bold text-amber-300">LUMINARY10</span> for 10% off
-      </div>
+      <AnnouncementBar coupon={activeCoupon} />
 
       <Header />
 

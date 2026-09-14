@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { ShoppingBag, Truck, ArrowLeft, AlertCircle } from 'lucide-react';
+import { ShoppingBag, Truck, ArrowLeft, AlertCircle, Tag, Check, X } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
 import { formatCurrency } from '@/utils/formatters';
 import { Button } from '@/components/ui/Button';
@@ -15,7 +15,7 @@ const SHIPPING_FEE = 60;
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, clearCart } = useStore();
+  const { cart, clearCart, appliedCoupon, applyCoupon, removeCoupon } = useStore();
   const { user } = useUser();
 
   const [form, setForm] = useState({
@@ -31,9 +31,44 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
 
+  // Coupon state
+  const [couponCodeInput, setCouponCodeInput] = useState('');
+  const [couponError, setCouponError] = useState('');
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+
   const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
-  const total = subtotal + shippingFee;
+
+  // Calculate discount
+  let discountAmount = 0;
+  if (appliedCoupon) {
+    if (appliedCoupon.discountType === 'percentage') {
+      discountAmount = (subtotal * appliedCoupon.discountValue) / 100;
+    } else {
+      discountAmount = appliedCoupon.discountValue;
+    }
+    // Prevent negative subtotal
+    discountAmount = Math.min(discountAmount, subtotal);
+  }
+
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+  const shippingFee = discountedSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
+  const total = discountedSubtotal + shippingFee;
+
+  const handleApplyCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!couponCodeInput.trim()) return;
+
+    setApplyingCoupon(true);
+    setCouponError('');
+
+    const res = await applyCoupon(couponCodeInput.trim().toUpperCase());
+    if (!res.success) {
+      setCouponError(res.error || 'Failed to apply coupon');
+    } else {
+      setCouponCodeInput('');
+    }
+    setApplyingCoupon(false);
+  };
 
   if (cart.length === 0) {
     return (
@@ -82,6 +117,7 @@ export default function CheckoutPage() {
       city: form.city,
       postalCode: form.postalCode || undefined,
       notes: form.notes || undefined,
+      couponCode: appliedCoupon?.code || undefined,
       items: cart.map((item) => ({
         productId: item.product.id,
         name: item.product.name,
@@ -99,6 +135,7 @@ export default function CheckoutPage() {
     }
 
     clearCart();
+    removeCoupon();
     router.push(`/checkout/success?orderId=${result.orderId}&orderNumber=${encodeURIComponent(result.orderNumber!)}`);
   };
 
@@ -275,11 +312,63 @@ export default function CheckoutPage() {
               </div>
             ))}
           </div>
+          {/* Coupon Section */}
+          <div className="border-t border-slate-100 dark:border-zinc-800 pt-4">
+            {appliedCoupon ? (
+              <div className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-300 text-xs">
+                <div className="flex items-center gap-2">
+                  <Tag className="w-3.5 h-3.5" />
+                  <span className="font-semibold">{appliedCoupon.code}</span>
+                  <span>
+                    ({appliedCoupon.discountType === 'percentage' ? `${appliedCoupon.discountValue}%` : `৳${appliedCoupon.discountValue}`} off)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={removeCoupon}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Promo code"
+                    value={couponCodeInput}
+                    onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                    className="text-xs h-9"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleApplyCoupon}
+                    disabled={applyingCoupon || !couponCodeInput.trim()}
+                    className="h-9 px-3 text-xs"
+                  >
+                    {applyingCoupon ? '...' : 'Apply'}
+                  </Button>
+                </div>
+                {couponError && (
+                  <p className="text-xs text-red-500">{couponError}</p>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="border-t border-slate-100 dark:border-zinc-800 pt-4 space-y-2 text-sm">
             <div className="flex justify-between text-slate-600 dark:text-slate-400">
               <span>Subtotal</span>
               <span>{formatCurrency(subtotal)}</span>
             </div>
+            {appliedCoupon && (
+              <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                <span>Discount</span>
+                <span>-{formatCurrency(discountAmount)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-slate-600 dark:text-slate-400">
               <span>Shipping</span>
               <span>{shippingFee === 0 ? 'Free' : formatCurrency(shippingFee)}</span>

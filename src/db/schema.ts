@@ -25,6 +25,17 @@ export const products = pgTable('products', {
   };
 });
 
+// Coupons Table
+export const coupons = pgTable('coupons', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  discountType: text('discount_type').notNull(), // 'percentage' | 'fixed'
+  discountValue: integer('discount_value').notNull(), // percent or amount
+  announcementMessage: text('announcement_message'),
+  isActive: boolean('is_active').default(true),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
 // Reviews Table
 export const reviews = pgTable('reviews', {
   id: text('id').primaryKey(),
@@ -61,6 +72,7 @@ export const orders = pgTable('orders', {
   city: text('city'),
   postalCode: text('postal_code'),
   notes: text('notes'),
+  couponCode: text('coupon_code'),
   paymentMethod: text('payment_method').notNull().default('Cash on Delivery'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => {

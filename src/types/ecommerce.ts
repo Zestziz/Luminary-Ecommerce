@@ -68,6 +68,7 @@ export interface Order {
   city?: string;
   postalCode?: string;
   notes?: string;
+  couponCode?: string;
   paymentMethod?: string;
   createdAt: string;
 }

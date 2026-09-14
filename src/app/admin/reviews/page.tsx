@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { getAllReviews } from '@/app/actions/reviews';
 import { getProducts } from '@/app/actions/ecommerce';
 import { ReviewTable } from '@/components/admin/ReviewTable';
+import ReviewsLoadingSkeleton from './loading';
 
-export default async function AdminReviewsPage() {
+async function ReviewsContent() {
   const [reviews, products] = await Promise.all([
     getAllReviews(),
     getProducts(),
@@ -29,5 +30,13 @@ export default async function AdminReviewsPage() {
 
       <ReviewTable initialReviews={enrichedReviews} />
     </div>
+  );
+}
+
+export default function AdminReviewsPage() {
+  return (
+    <Suspense fallback={<ReviewsLoadingSkeleton />}>
+      <ReviewsContent />
+    </Suspense>
   );
 }

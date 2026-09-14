@@ -8,35 +8,43 @@ import { formatCurrency } from '../../utils/formatters';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 
-const PROMO_CODES: Record<string, number> = {
-  SAVE20: 0.2,
-  LUMINARY10: 0.1,
-};
-
 const FREE_SHIPPING_THRESHOLD = 100;
 
 export function MiniCart() {
   const router = useRouter();
-  const { cart, isCartOpen, setIsCartOpen, removeFromCart, updateQuantity } = useStore();
+  const { cart, isCartOpen, setIsCartOpen, removeFromCart, updateQuantity, appliedCoupon, applyCoupon, removeCoupon } = useStore();
   const [promo, setPromo] = useState('');
-  const [discount, setDiscount] = useState(0);
   const [promoError, setPromoError] = useState('');
+  const [applyingPromo, setApplyingPromo] = useState(false);
 
   const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  const discountAmount = subtotal * discount;
-  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 7.99;
-  const total = subtotal - discountAmount + shipping;
-  const shippingProgress = Math.min((subtotal / FREE_SHIPPING_THRESHOLD) * 100, 100);
 
-  const applyPromo = () => {
-    const code = promo.trim().toUpperCase();
-    if (PROMO_CODES[code]) {
-      setDiscount(PROMO_CODES[code]);
-      setPromoError('');
+  let discountAmount = 0;
+  if (appliedCoupon) {
+    if (appliedCoupon.discountType === 'percentage') {
+      discountAmount = (subtotal * appliedCoupon.discountValue) / 100;
     } else {
-      setPromoError('Invalid promo code');
-      setDiscount(0);
+      discountAmount = appliedCoupon.discountValue;
     }
+    discountAmount = Math.min(discountAmount, subtotal);
+  }
+
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+  const shipping = discountedSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 7.99;
+  const total = discountedSubtotal + shipping;
+  const shippingProgress = Math.min((discountedSubtotal / FREE_SHIPPING_THRESHOLD) * 100, 100);
+
+  const handleApplyPromo = async () => {
+    if (!promo.trim()) return;
+    setApplyingPromo(true);
+    setPromoError('');
+    const res = await applyCoupon(promo.trim().toUpperCase());
+    if (!res.success) {
+      setPromoError(res.error || 'Invalid promo code');
+    } else {
+      setPromo('');
+    }
+    setApplyingPromo(false);
   };
 
   const handleCheckout = () => {
@@ -190,27 +198,47 @@ export function MiniCart() {
                 {/* Footer */}
                 <div className="flex-shrink-0 border-t border-slate-100 dark:border-zinc-800 px-5 py-4 space-y-4">
                   {/* Promo code */}
-                  <div className="flex gap-2">
-                    <Input
-                      value={promo}
-                      onChange={(e) => {
-                        setPromo(e.target.value);
-                        setPromoError('');
-                      }}
-                      placeholder="Promo code"
-                      leftIcon={<Tag className="w-3.5 h-3.5" />}
-                      error={promoError}
-                      className="text-sm h-9"
-                    />
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={applyPromo}
-                      className="flex-shrink-0"
-                    >
-                      Apply
-                    </Button>
-                  </div>
+                  {appliedCoupon ? (
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-300 text-xs">
+                      <div className="flex items-center gap-2">
+                        <Tag className="w-3.5 h-3.5" />
+                        <span className="font-semibold">{appliedCoupon.code}</span>
+                        <span>
+                          ({appliedCoupon.discountType === 'percentage' ? `${appliedCoupon.discountValue}%` : `৳${appliedCoupon.discountValue}`} off)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={removeCoupon}
+                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Input
+                        value={promo}
+                        onChange={(e) => {
+                          setPromo(e.target.value);
+                          setPromoError('');
+                        }}
+                        placeholder="Promo code"
+                        leftIcon={<Tag className="w-3.5 h-3.5" />}
+                        error={promoError}
+                        className="text-sm h-9"
+                      />
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleApplyPromo}
+                        disabled={applyingPromo}
+                        className="flex-shrink-0"
+                      >
+                        Apply
+                      </Button>
+                    </div>
+                  )}
 
                   {/* Totals */}
                   <div className="space-y-1.5 text-sm">
@@ -218,9 +246,9 @@ export function MiniCart() {
                       <span>Subtotal</span>
                       <span>{formatCurrency(subtotal)}</span>
                     </div>
-                    {discount > 0 && (
+                    {discountAmount > 0 && (
                       <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-                        <span>Discount ({Math.round(discount * 100)}%)</span>
+                        <span>Discount ({appliedCoupon?.code})</span>
                         <span>-{formatCurrency(discountAmount)}</span>
                       </div>
                     )}

@@ -248,6 +248,7 @@ function mapRawOrder(o: any): Order {
     city: o.city || undefined,
     postalCode: o.postalCode || undefined,
     notes: o.notes || undefined,
+    couponCode: o.couponCode || undefined,
     paymentMethod: o.paymentMethod || 'Cash on Delivery',
     createdAt: o.createdAt.toISOString(),
   };
@@ -330,6 +331,7 @@ export interface CheckoutData {
   city: string;
   postalCode?: string;
   notes?: string;
+  couponCode?: string;
   items: Array<{ productId: string; name: string; price: number; quantity: number; image?: string }>;
   totalAmount: number;
 }
@@ -355,6 +357,7 @@ export async function createOrder(orderData: Partial<Order>) {
         city: orderData.city,
         postalCode: orderData.postalCode,
         notes: orderData.notes,
+        couponCode: orderData.couponCode,
         paymentMethod: orderData.paymentMethod || 'Cash on Delivery',
       });
 
@@ -406,6 +409,7 @@ export async function submitCheckout(data: CheckoutData) {
         city: data.city,
         postalCode: data.postalCode || null,
         notes: data.notes || null,
+        couponCode: data.couponCode || null,
         paymentMethod: 'Cash on Delivery',
       });
 
