@@ -214,10 +214,19 @@ export const StoreProvider: React.FC<{
   };
 
   const deleteProduct = async (id: string) => {
+    const previousProducts = products;
     setProducts((prev) => prev.filter((p) => p.id !== id));
 
-    await deleteProductAction(id);
-    await refreshProducts();
+    try {
+      const result = await deleteProductAction(id);
+      if (result && !result.success) {
+        throw new Error(result.error || 'Failed to delete product');
+      }
+      await refreshProducts();
+    } catch (err) {
+      setProducts(previousProducts);
+      throw err;
+    }
   };
 
   const updateStock = async (id: string, delta: number) => {

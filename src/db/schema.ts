@@ -76,7 +76,7 @@ export const orders = pgTable('orders', {
 export const orderItems = pgTable('order_items', {
   id: text('id').primaryKey(),
   orderId: text('order_id').notNull().references(() => orders.id, { onDelete: 'cascade' }),
-  productId: text('product_id').notNull().references(() => products.id),
+  productId: text('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
   quantity: integer('quantity').notNull(),
   priceAtTime: decimal('price_at_time', { precision: 10, scale: 2 }).notNull(),
 }, (table) => {

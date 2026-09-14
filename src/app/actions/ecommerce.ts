@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { cache } from 'react';
 import { db } from '@/db';
-import { products, orders, orderItems } from '@/db/schema';
+import { products, orders, orderItems, reviews } from '@/db/schema';
 import { eq, sql, desc, or } from 'drizzle-orm';
 import { PRODUCTS as MOCK_PRODUCTS, MOCK_ORDERS } from '@/data/mockData';
 import { Product, Order, OrderStatus } from '@/types/ecommerce';
@@ -122,11 +122,15 @@ export async function updateProduct(id: string, updates: Partial<Product>) {
 export async function deleteProduct(id: string) {
   try {
     if (isDbConfigured()) {
+      // Ensure any linked reviews or order items are safely handled before deleting product
+      await db.delete(reviews).where(eq(reviews.productId, id));
+      await db.delete(orderItems).where(eq(orderItems.productId, id));
       await db.delete(products).where(eq(products.id, id));
     }
 
     revalidatePath('/');
     revalidatePath('/admin/inventory');
+    revalidatePath('/admin');
     return { success: true };
   } catch (error) {
     console.error('Error deleting product:', error);

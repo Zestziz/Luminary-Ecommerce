@@ -14,6 +14,21 @@ export function InventoryTable() {
   const { products, updateStock, deleteProduct } = useStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDelete = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
+
+    setDeletingId(id);
+    try {
+      await deleteProduct(id);
+    } catch (err: any) {
+      console.error('Failed to delete product:', err);
+      alert(`Failed to delete product: ${err.message || 'Database or foreign key conflict'}`);
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const filteredProducts = products.filter(
     (p) =>
@@ -88,8 +103,9 @@ export function InventoryTable() {
                     </td>
                     <td className="py-3 px-4 text-right">
                       <button
-                        onClick={() => deleteProduct(product.id)}
-                        className="text-slate-400 hover:text-red-500 p-1"
+                        onClick={() => handleDelete(product.id, product.name)}
+                        disabled={deletingId === product.id}
+                        className={`p-1 ${deletingId === product.id ? 'text-slate-200 dark:text-zinc-700' : 'text-slate-400 hover:text-red-500'}`}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

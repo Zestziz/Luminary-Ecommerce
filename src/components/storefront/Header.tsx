@@ -260,7 +260,15 @@ export function Header() {
                 </SignInButton>
               </Show>
               <Show when="signed-in">
-                <UserButton />
+                <UserButton>
+                  <UserButton.MenuItems>
+                    <UserButton.Link
+                      label="My Orders"
+                      labelIcon={<Package className="w-4 h-4" />}
+                      href="/orders"
+                    />
+                  </UserButton.MenuItems>
+                </UserButton>
               </Show>
             </div>
 
