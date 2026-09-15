@@ -5,6 +5,7 @@ import { cache } from 'react';
 import { db } from '@/db';
 import { products, orders, orderItems, reviews } from '@/db/schema';
 import { eq, sql, desc, or } from 'drizzle-orm';
+import { auth } from '@clerk/nextjs/server';
 import { PRODUCTS as MOCK_PRODUCTS, MOCK_ORDERS } from '@/data/mockData';
 import { Product, Order, OrderStatus } from '@/types/ecommerce';
 
@@ -438,3 +439,62 @@ export async function submitCheckout(data: CheckoutData) {
     return { success: false, error: (error as Error).message };
   }
 }
+
+export async function cancelOrder(orderId: string) {
+  try {
+    const { userId } = await auth();
+
+    if (!userId) {
+      return { success: false, error: 'Unauthorized. Please sign in.' };
+    }
+
+    if (!isDbConfigured()) {
+      return { success: false, error: 'Database not configured.' };
+    }
+
+    const order = await db.query.orders.findFirst({
+      where: eq(orders.id, orderId),
+      with: {
+        items: true,
+      },
+    });
+
+    if (!order) {
+      return { success: false, error: 'Order not found.' };
+    }
+
+    if (order.userId !== userId) {
+      return { success: false, error: 'Forbidden. You do not own this order.' };
+    }
+
+    const cancellableStatuses: OrderStatus[] = ['Pending', 'Confirmed'];
+    if (!cancellableStatuses.includes(order.status as OrderStatus)) {
+      return {
+        success: false,
+        error: `Order cannot be cancelled because it is already ${order.status.toLowerCase()}.`,
+      };
+    }
+
+    // Update order status
+    await db.update(orders).set({ status: 'Cancelled' }).where(eq(orders.id, orderId));
+
+    // Restock items
+    if (order.items && order.items.length > 0) {
+      const restockPromises = order.items.map((item) =>
+        updateStock(item.productId, item.quantity)
+      );
+      await Promise.all(restockPromises);
+    }
+
+    revalidatePath('/orders');
+    revalidatePath('/admin/orders');
+    revalidatePath('/admin/inventory');
+    revalidatePath('/');
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error cancelling order:', error);
+    return { success: false, error: (error as Error).message || 'Failed to cancel order.' };
+  }
+}
+

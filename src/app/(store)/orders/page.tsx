@@ -18,11 +18,12 @@ import {
   FileText
 } from 'lucide-react';
 import { useUser, SignInButton } from '@clerk/nextjs';
-import { getUserOrders } from '@/app/actions/ecommerce';
+import { getUserOrders, cancelOrder } from '@/app/actions/ecommerce';
 import { Order, OrderStatus } from '@/types/ecommerce';
 import { formatCurrency, formatDateTime } from '@/utils/formatters';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { Modal } from '@/components/ui/Modal';
 import { cn } from '@/utils/cn';
 
 const STEPS: { status: OrderStatus; label: string; icon: any }[] = [
@@ -72,6 +73,65 @@ function getStatusBadgeVariant(status: OrderStatus): 'warning' | 'info' | 'purpl
     default:
       return 'default';
   }
+}
+
+function CancelOrderButton({ order, onCancelSuccess }: { order: Order; onCancelSuccess: () => void }) {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+
+  const handleCancel = async () => {
+    setIsCancelling(true);
+    const res = await cancelOrder(order.id);
+    setIsCancelling(false);
+    if (res.success) {
+      setIsModalOpen(false);
+      onCancelSuccess();
+    } else {
+      alert(res.error);
+    }
+  };
+
+  if (order.status === 'Cancelled') return null;
+
+  if (order.status === 'Processing') {
+    return (
+      <Button variant="outline" size="sm" disabled className="text-slate-400 cursor-not-allowed">
+        No longer cancellable
+      </Button>
+    );
+  }
+
+  if (order.status === 'Pending' || order.status === 'Confirmed') {
+    return (
+      <>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setIsModalOpen(true)}
+          className="text-red-500 hover:text-red-600 hover:bg-red-50 border-red-200 dark:border-red-900/30"
+        >
+          Cancel Order
+        </Button>
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          title="Cancel Order"
+          description={`Are you sure you want to cancel order ${order.orderNumber}? This action cannot be undone.`}
+        >
+          <div className="flex justify-end gap-3 mt-6">
+            <Button variant="ghost" onClick={() => setIsModalOpen(false)} disabled={isCancelling}>
+              Keep Order
+            </Button>
+            <Button variant="destructive" onClick={handleCancel} isLoading={isCancelling}>
+              Yes, Cancel Order
+            </Button>
+          </div>
+        </Modal>
+      </>
+    );
+  }
+
+  return null;
 }
 
 function StatusStepper({ status }: { status: OrderStatus }) {
@@ -140,19 +200,24 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const fetchOrders = React.useCallback(() => {
+    if (!user) return;
+    setLoading(true);
+    const email = user.primaryEmailAddress?.emailAddress;
+    getUserOrders(user.id, email).then((res) => {
+      setOrders(res);
+      setLoading(false);
+    });
+  }, [user]);
+
   useEffect(() => {
     if (!isLoaded) return;
     if (!isSignedIn) {
       setLoading(false);
       return;
     }
-
-    const email = user.primaryEmailAddress?.emailAddress;
-    getUserOrders(user.id, email).then((res) => {
-      setOrders(res);
-      setLoading(false);
-    });
-  }, [isLoaded, isSignedIn, user]);
+    fetchOrders();
+  }, [isLoaded, isSignedIn, fetchOrders]);
 
   if (!isLoaded || loading) {
     return (
@@ -249,12 +314,15 @@ export default function OrdersPage() {
                   </div>
                 </div>
 
-                <Badge
-                  variant={getStatusBadgeVariant(order.status)}
-                  className="px-3 py-1 text-xs"
-                >
-                  {order.status}
-                </Badge>
+                <div className="flex items-center gap-3">
+                  <CancelOrderButton order={order} onCancelSuccess={fetchOrders} />
+                  <Badge
+                    variant={getStatusBadgeVariant(order.status)}
+                    className="px-3 py-1 text-xs"
+                  >
+                    {order.status}
+                  </Badge>
+                </div>
               </div>
 
               {/* Status Stepper */}

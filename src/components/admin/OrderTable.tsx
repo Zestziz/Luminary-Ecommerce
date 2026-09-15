@@ -80,15 +80,35 @@ export function OrderTable() {
                     <td className="py-3 px-4 text-slate-500">{formatDateTime(order.createdAt)}</td>
                     <td className="py-3 px-4 font-medium">{formatCurrency(order.totalAmount)}</td>
                     <td className="py-3 px-4">
-                      <select
-                        value={order.status}
-                        onChange={(e) => updateOrderStatus(order.id, e.target.value as OrderStatus)}
-                        className="bg-slate-100 dark:bg-zinc-800 rounded-md px-2 py-1 text-xs font-medium focus:outline-none cursor-pointer border border-slate-200 dark:border-zinc-700"
-                      >
-                        {statuses.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
+                      {order.status === 'Cancelled' ? (
+                        <div className="flex items-center gap-2">
+                          <Badge variant="danger">Cancelled</Badge>
+                          <button
+                            title="Override status"
+                            onClick={() => {
+                              const newStatus = window.prompt(
+                                `Order is Cancelled. Enter new status (${statuses.filter(s => s !== 'Cancelled').join(', ')}):`
+                              );
+                              if (newStatus && statuses.includes(newStatus as OrderStatus)) {
+                                updateOrderStatus(order.id, newStatus as OrderStatus);
+                              }
+                            }}
+                            className="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      ) : (
+                        <select
+                          value={order.status}
+                          onChange={(e) => updateOrderStatus(order.id, e.target.value as OrderStatus)}
+                          className="bg-slate-100 dark:bg-zinc-800 rounded-md px-2 py-1 text-xs font-medium focus:outline-none cursor-pointer border border-slate-200 dark:border-zinc-700"
+                        >
+                          {statuses.map((s) => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                        </select>
+                      )}
                     </td>
                     <td className="py-3 px-4">
                         <button onClick={() => setExpandedRow(expandedRow === order.id ? null : order.id)}>
