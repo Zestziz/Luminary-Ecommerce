@@ -3,14 +3,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SlidersHorizontal, X, ChevronDown, ChevronUp } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
-import { CATEGORIES } from '../../data/mockData';
 import { Button } from '../ui/Button';
 import { cn } from '../../utils/cn';
 
 // Extracted as a stable top-level component so it never remounts on parent re-renders.
 function SidebarContent() {
-  const { filters, setFilters, resetFilters, categories } = useStore();
-  const displayCategories = categories && categories.length > 0 ? categories : CATEGORIES;
+  const { filters, setFilters, resetFilters, categories, isLoading } = useStore();
   const [expandedSections, setExpandedSections] = useState({
     categories: true,
     price: true,
@@ -93,21 +91,30 @@ function SidebarContent() {
                 >
                   <span>All Categories</span>
                 </button>
-                {displayCategories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    onClick={() => setFilters((p) => ({ ...p, selectedCategory: cat.name }))}
-                    className={cn(
-                      'flex items-center justify-between w-full px-2.5 py-1.5 rounded-lg text-sm transition-colors',
-                      filters.selectedCategory === cat.name
-                        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                        : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-zinc-800'
-                    )}
-                  >
-                    <span>{cat.name}</span>
-                    <span className="text-xs opacity-60">{cat.productCount ?? 0}</span>
-                  </button>
-                ))}
+                {categories === null ? (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="h-7 bg-slate-100 dark:bg-zinc-800 rounded-lg animate-pulse" />
+                    <div className="h-7 bg-slate-100 dark:bg-zinc-800 rounded-lg animate-pulse" />
+                    <div className="h-7 bg-slate-100 dark:bg-zinc-800 rounded-lg animate-pulse" />
+                    <div className="h-7 bg-slate-100 dark:bg-zinc-800 rounded-lg animate-pulse" />
+                  </div>
+                ) : (
+                  categories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      onClick={() => setFilters((p) => ({ ...p, selectedCategory: cat.name }))}
+                      className={cn(
+                        'flex items-center justify-between w-full px-2.5 py-1.5 rounded-lg text-sm transition-colors',
+                        filters.selectedCategory.toLowerCase() === cat.name.toLowerCase()
+                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                          : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-zinc-800'
+                      )}
+                    >
+                      <span>{cat.name}</span>
+                      <span className="text-xs opacity-60">{cat.productCount ?? 0}</span>
+                    </button>
+                  ))
+                )}
               </div>
             </motion.div>
           )}

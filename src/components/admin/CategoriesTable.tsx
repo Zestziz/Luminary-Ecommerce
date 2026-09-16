@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createCategory, deleteCategory } from '@/app/actions/categories';
+import { useStore } from '@/context/StoreContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -11,19 +12,31 @@ import { Plus, Trash2 } from 'lucide-react';
 
 export function CategoriesTable({ initialCategories }: { initialCategories: any[] }) {
   const router = useRouter();
+  const { refreshCategories } = useStore();
   const [categories, setCategories] = useState(initialCategories);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [newCatName, setNewCatName] = useState('');
 
-  const handleCreate = async () => {
-    const res = await createCategory({ name: newCatName });
+  useEffect(() => {
+    setCategories(initialCategories);
+  }, [initialCategories]);
+
+  const handleCreate = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!newCatName.trim()) return;
+    setIsSubmitting(true);
+
+    const res = await createCategory({ name: newCatName.trim() });
+    setIsSubmitting(false);
+
     if (res.success) {
       setIsAddModalOpen(false);
       setNewCatName('');
+      await refreshCategories();
       router.refresh();
-      // In a real app we might re-fetch data or update state
     } else {
       alert(res.error);
     }
@@ -34,8 +47,13 @@ export function CategoriesTable({ initialCategories }: { initialCategories: any[
     setDeletingId(id);
     const res = await deleteCategory(id);
     setDeletingId(null);
-    if (!res.success) alert(res.error);
-    else router.refresh();
+    if (!res.success) {
+      alert(res.error);
+    } else {
+      setCategories((prev) => prev.filter((c) => c.id !== id));
+      await refreshCategories();
+      router.refresh();
+    }
   };
 
   return (
@@ -86,13 +104,36 @@ export function CategoriesTable({ initialCategories }: { initialCategories: any[
 
       <Modal
         isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onClose={() => {
+          setIsAddModalOpen(false);
+          setNewCatName('');
+        }}
         title="Create Category"
       >
-        <div className="space-y-4 mt-4">
-          <Input placeholder="Category Name" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} />
-          <Button onClick={handleCreate} className="w-full">Create</Button>
-        </div>
+        <form onSubmit={handleCreate} className="space-y-4 mt-4">
+          <Input
+            placeholder="Category Name"
+            value={newCatName}
+            onChange={(e) => setNewCatName(e.target.value)}
+            required
+            autoFocus
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="ghost"
+              type="button"
+              onClick={() => {
+                setIsAddModalOpen(false);
+                setNewCatName('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" isLoading={isSubmitting}>
+              Create
+            </Button>
+          </div>
+        </form>
       </Modal>
     </>
   );

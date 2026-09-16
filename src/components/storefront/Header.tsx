@@ -13,7 +13,6 @@ import {
   Package,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
-import { CATEGORIES } from '../../data/mockData';
 import { Button } from '../ui/Button';
 import { cn } from '../../utils/cn';
 import Link from 'next/link';
@@ -41,8 +40,8 @@ export function Header() {
     setFilters,
     orders,
     categories,
+    isLoading,
   } = useStore();
-  const displayCategories = categories && categories.length > 0 ? categories : CATEGORIES;
   const [searchActive, setSearchActive] = useState(false);
   const [cartBounce, setCartBounce] = useState(false);
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -87,20 +86,28 @@ export function Header() {
             >
               All
             </button>
-            {displayCategories.slice(0, 4).map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => setFilters((p) => ({ ...p, selectedCategory: cat.name }))}
-                className={cn(
-                  'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
-                  filters.selectedCategory === cat.name
-                    ? 'bg-slate-100 text-slate-900 dark:bg-zinc-800 dark:text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                )}
-              >
-                {cat.name}
-              </button>
-            ))}
+            {categories === null ? (
+              <div className="flex items-center gap-1.5 ml-1">
+                <div className="w-16 h-7 bg-slate-100 dark:bg-zinc-800 rounded-md animate-pulse" />
+                <div className="w-16 h-7 bg-slate-100 dark:bg-zinc-800 rounded-md animate-pulse" />
+                <div className="w-20 h-7 bg-slate-100 dark:bg-zinc-800 rounded-md animate-pulse" />
+              </div>
+            ) : (
+              categories.slice(0, 4).map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setFilters((p) => ({ ...p, selectedCategory: cat.name }))}
+                  className={cn(
+                    'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
+                    filters.selectedCategory.toLowerCase() === cat.name.toLowerCase()
+                      ? 'bg-slate-100 text-slate-900 dark:bg-zinc-800 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  )}
+                >
+                  {cat.name}
+                </button>
+              ))
+            )}
           </nav>
 
           {/* Search + Actions */}

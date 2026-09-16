@@ -3,10 +3,18 @@
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
 import { categories, products } from '@/db/schema';
-import { eq, sql, count } from 'drizzle-orm';
+import { eq, sql, count, or } from 'drizzle-orm';
 import { auth } from '@clerk/nextjs/server';
 
 const isDbConfigured = () => !!process.env.DATABASE_URL;
+
+function toTitleCase(str: string): string {
+  if (!str) return '';
+  return str.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.slice(1).toLowerCase()
+  );
+}
 
 async function verifyAdmin() {
   const { userId, sessionClaims } = await auth();
@@ -43,12 +51,19 @@ export async function getCategories() {
         productCount: count(products.id),
       })
       .from(categories)
-      .leftJoin(products, eq(products.categoryId, categories.id))
+      .leftJoin(
+        products,
+        or(
+          eq(products.categoryId, categories.id),
+          sql`LOWER(${products.category}) = LOWER(${categories.name})`
+        )
+      )
       .groupBy(categories.id, categories.name, categories.slug, categories.createdAt)
       .orderBy(categories.name);
 
     return allCategories.map((c) => ({
       ...c,
+      name: toTitleCase(c.name),
       createdAt: c.createdAt.toISOString(),
       productCount: Number(c.productCount || 0),
     }));

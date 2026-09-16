@@ -4,11 +4,10 @@ import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { useStore } from '../../context/StoreContext';
-import { CATEGORIES } from '../../data/mockData';
 
 export function AddProductModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { addProduct, categories } = useStore();
-  const availableCategories = categories && categories.length > 0 ? categories : CATEGORIES;
+  const availableCategories = categories || [];
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
   const [category, setCategory] = useState(availableCategories[0]?.name || 'Electronics');

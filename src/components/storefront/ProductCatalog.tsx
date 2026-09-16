@@ -51,7 +51,7 @@ export function ProductCatalog() {
     }
 
     if (filters.selectedCategory !== 'all') {
-      result = result.filter((p) => p.category === filters.selectedCategory);
+      result = result.filter((p) => p.category?.toLowerCase() === filters.selectedCategory.toLowerCase());
     }
 
     if (filters.inStockOnly) {

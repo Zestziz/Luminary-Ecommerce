@@ -33,7 +33,7 @@ interface StoreContextType {
   theme: Theme;
   setTheme: (theme: Theme) => void;
 
-  categories: any[];
+  categories: any[] | null;
   refreshCategories: () => Promise<void>;
 
   // Catalog
@@ -113,7 +113,7 @@ export const StoreProvider: React.FC<{
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountType: 'percentage' | 'fixed'; discountValue: number } | null>(null);
   const [orders, setOrders] = useState<Order[]>(initialOrders || []);
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[] | null>(null);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(!initialProducts);
 
@@ -190,11 +190,10 @@ export const StoreProvider: React.FC<{
   const refreshCategories = async () => {
     try {
       const fetched = await getCategories();
-      if (fetched) {
-        setCategories(fetched);
-      }
+      setCategories(fetched || []);
     } catch (e) {
       console.error('Failed to refresh categories:', e);
+      setCategories([]);
     }
   };
 
@@ -226,6 +225,7 @@ export const StoreProvider: React.FC<{
 
     await addProductAction(productData);
     await refreshProducts();
+    await refreshCategories();
   };
 
   const updateProduct = async (id: string, updates: Partial<Product>) => {
@@ -235,6 +235,7 @@ export const StoreProvider: React.FC<{
 
     await updateProductAction(id, updates);
     await refreshProducts();
+    await refreshCategories();
   };
 
   const deleteProduct = async (id: string) => {
@@ -247,6 +248,7 @@ export const StoreProvider: React.FC<{
         throw new Error(result.error || 'Failed to delete product');
       }
       await refreshProducts();
+      await refreshCategories();
     } catch (err) {
       setProducts(previousProducts);
       throw err;
