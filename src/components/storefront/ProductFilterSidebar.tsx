@@ -9,7 +9,8 @@ import { cn } from '../../utils/cn';
 
 // Extracted as a stable top-level component so it never remounts on parent re-renders.
 function SidebarContent() {
-  const { filters, setFilters, resetFilters } = useStore();
+  const { filters, setFilters, resetFilters, categories } = useStore();
+  const displayCategories = categories && categories.length > 0 ? categories : CATEGORIES;
   const [expandedSections, setExpandedSections] = useState({
     categories: true,
     price: true,
@@ -92,7 +93,7 @@ function SidebarContent() {
                 >
                   <span>All Categories</span>
                 </button>
-                {CATEGORIES.map((cat) => (
+                {displayCategories.map((cat) => (
                   <button
                     key={cat.id}
                     onClick={() => setFilters((p) => ({ ...p, selectedCategory: cat.name }))}
@@ -104,7 +105,7 @@ function SidebarContent() {
                     )}
                   >
                     <span>{cat.name}</span>
-                    <span className="text-xs opacity-60">{cat.productCount}</span>
+                    <span className="text-xs opacity-60">{cat.productCount ?? 0}</span>
                   </button>
                 ))}
               </div>

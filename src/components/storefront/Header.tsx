@@ -40,7 +40,9 @@ export function Header() {
     filters,
     setFilters,
     orders,
+    categories,
   } = useStore();
+  const displayCategories = categories && categories.length > 0 ? categories : CATEGORIES;
   const [searchActive, setSearchActive] = useState(false);
   const [cartBounce, setCartBounce] = useState(false);
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -85,7 +87,7 @@ export function Header() {
             >
               All
             </button>
-            {CATEGORIES.slice(0, 4).map((cat) => (
+            {displayCategories.slice(0, 4).map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setFilters((p) => ({ ...p, selectedCategory: cat.name }))}

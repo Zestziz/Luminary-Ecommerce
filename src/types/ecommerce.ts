@@ -70,6 +70,7 @@ export interface Order {
   notes?: string;
   couponCode?: string;
   paymentMethod?: string;
+  isCustomerHidden?: boolean;
   createdAt: string;
 }
 

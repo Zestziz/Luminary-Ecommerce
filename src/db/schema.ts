@@ -1,12 +1,21 @@
 import { pgTable, text, timestamp, integer, decimal, boolean, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
+// Categories Table
+export const categories = pgTable('categories', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  slug: text('slug').notNull().unique(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
 // Products Table
 export const products = pgTable('products', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   sku: text('sku').notNull().unique(),
-  category: text('category').notNull(),
+  category: text('category'), // Deprecated/fallback during migration
+  categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
   price: decimal('price', { precision: 10, scale: 2 }).notNull(),
   originalPrice: decimal('original_price', { precision: 10, scale: 2 }),
   rating: decimal('rating', { precision: 3, scale: 1 }).default('0.0'),
@@ -19,7 +28,7 @@ export const products = pgTable('products', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => {
   return {
-    categoryIdx: index('products_category_idx').on(table.category),
+    categoryIdIdx: index('products_category_id_idx').on(table.categoryId),
     createdAtIdx: index('products_created_at_idx').on(table.createdAt),
     isFeaturedIdx: index('products_is_featured_idx').on(table.isFeatured),
   };
@@ -74,6 +83,7 @@ export const orders = pgTable('orders', {
   notes: text('notes'),
   couponCode: text('coupon_code'),
   paymentMethod: text('payment_method').notNull().default('Cash on Delivery'),
+  isCustomerHidden: boolean('is_customer_hidden').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => {
   return {
@@ -107,6 +117,10 @@ export const users = pgTable('users', {
 });
 
 // Drizzle Relations
+export const categoriesRelations = relations(categories, ({ many }) => ({
+  products: many(products),
+}));
+
 export const ordersRelations = relations(orders, ({ many }) => ({
   items: many(orderItems),
 }));
@@ -122,7 +136,11 @@ export const orderItemsRelations = relations(orderItems, ({ one }) => ({
   }),
 }));
 
-export const productsRelations = relations(products, ({ many }) => ({
+export const productsRelations = relations(products, ({ one, many }) => ({
+  category: one(categories, {
+    fields: [products.categoryId],
+    references: [categories.id],
+  }),
   orderItems: many(orderItems),
   reviews: many(reviews),
 }));

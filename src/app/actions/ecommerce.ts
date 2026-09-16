@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { cache } from 'react';
 import { db } from '@/db';
 import { products, orders, orderItems, reviews } from '@/db/schema';
-import { eq, sql, desc, or } from 'drizzle-orm';
+import { eq, sql, desc, or, and } from 'drizzle-orm';
 import { auth } from '@clerk/nextjs/server';
 import { PRODUCTS as MOCK_PRODUCTS, MOCK_ORDERS } from '@/data/mockData';
 import { Product, Order, OrderStatus } from '@/types/ecommerce';
@@ -45,7 +45,7 @@ export const getProducts = cache(async function getProducts(): Promise<Product[]
       id: p.id,
       name: p.name,
       sku: p.sku,
-      category: p.category,
+      category: p.category || 'Uncategorized',
       price: parseFloat(p.price),
       originalPrice: p.originalPrice ? parseFloat(p.originalPrice) : undefined,
       rating: parseFloat(p.rating || '0'),
@@ -96,7 +96,7 @@ export const getProductById = cache(async function getProductById(id: string): P
       id: p.id,
       name: p.name,
       sku: p.sku,
-      category: p.category,
+      category: p.category || 'Uncategorized',
       price: parseFloat(p.price),
       originalPrice: p.originalPrice ? parseFloat(p.originalPrice) : undefined,
       rating: parseFloat(p.rating || '0'),
@@ -229,7 +229,7 @@ function mapRawOrder(o: any): Order {
         id: item.product.id,
         name: item.product.name,
         sku: item.product.sku,
-        category: item.product.category,
+        category: item.product.category || 'Uncategorized',
         price: parseFloat(item.priceAtTime),
         rating: parseFloat(item.product.rating || '0'),
         reviewCount: item.product.reviewCount || 0,
@@ -251,6 +251,7 @@ function mapRawOrder(o: any): Order {
     notes: o.notes || undefined,
     couponCode: o.couponCode || undefined,
     paymentMethod: o.paymentMethod || 'Cash on Delivery',
+    isCustomerHidden: o.isCustomerHidden || false,
     createdAt: o.createdAt.toISOString(),
   };
 }
@@ -285,8 +286,8 @@ export const getUserOrders = cache(async function getUserOrders(userId: string, 
       return [];
     }
 
-    const conditions = [eq(orders.userId, userId)];
-    if (email) conditions.push(eq(orders.customerEmail, email));
+    const userConditions = [eq(orders.userId, userId)];
+    if (email) userConditions.push(eq(orders.customerEmail, email));
 
     const rawOrders = await db.query.orders.findMany({
       with: {
@@ -296,7 +297,7 @@ export const getUserOrders = cache(async function getUserOrders(userId: string, 
           },
         },
       },
-      where: or(...conditions),
+      where: and(or(...userConditions), eq(orders.isCustomerHidden, false)),
       orderBy: desc(orders.createdAt),
     });
 

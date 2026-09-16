@@ -7,10 +7,11 @@ import { useStore } from '../../context/StoreContext';
 import { CATEGORIES } from '../../data/mockData';
 
 export function AddProductModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  const { addProduct } = useStore();
+  const { addProduct, categories } = useStore();
+  const availableCategories = categories && categories.length > 0 ? categories : CATEGORIES;
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
-  const [category, setCategory] = useState(CATEGORIES[0].name);
+  const [category, setCategory] = useState(availableCategories[0]?.name || 'Electronics');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('');
   const [imageUrl, setImageUrl] = useState('');
@@ -53,7 +54,7 @@ export function AddProductModal({ isOpen, onClose }: { isOpen: boolean; onClose:
               onChange={(e) => setCategory(e.target.value)}
               className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm"
             >
-              {CATEGORIES.map((c) => (
+              {availableCategories.map((c) => (
                 <option key={c.id} value={c.name}>{c.name}</option>
               ))}
             </select>

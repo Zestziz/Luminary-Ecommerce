@@ -11,14 +11,15 @@ import {
   PackageOpen,
   AlertCircle,
   ArrowLeft,
-  ChevronRight,
   ShieldAlert,
   MapPin,
   Phone,
-  FileText
+  FileText,
+  Trash2
 } from 'lucide-react';
 import { useUser, SignInButton } from '@clerk/nextjs';
 import { getUserOrders, cancelOrder } from '@/app/actions/ecommerce';
+import { deleteCustomerOrderHistory, clearAllCustomerOrderHistory } from '@/app/actions/orders';
 import { Order, OrderStatus } from '@/types/ecommerce';
 import { formatCurrency, formatDateTime } from '@/utils/formatters';
 import { Button } from '@/components/ui/Button';
@@ -150,9 +151,7 @@ function StatusStepper({ status }: { status: OrderStatus }) {
   return (
     <div className="w-full py-2">
       <div className="relative flex items-center justify-between">
-        {/* Background line */}
         <div className="absolute left-0 top-1/2 -translate-y-1/2 h-1 w-full bg-slate-200 dark:bg-zinc-800 -z-0" />
-        {/* Active progress line */}
         <div
           className="absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-slate-900 dark:bg-slate-100 transition-all duration-500 -z-0"
           style={{ width: `${(Math.max(0, currentIndex) / (STEPS.length - 1)) * 100}%` }}
@@ -200,6 +199,12 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Bulk Selection & Deletion State
+  const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(new Set());
+  const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false);
+  const [isClearHistoryModalOpen, setIsClearHistoryModalOpen] = useState(false);
+  const [isActionPending, setIsActionPending] = useState(false);
+
   const fetchOrders = React.useCallback(() => {
     if (!user) return;
     setLoading(true);
@@ -218,6 +223,52 @@ export default function OrdersPage() {
     }
     fetchOrders();
   }, [isLoaded, isSignedIn, fetchOrders]);
+
+  const allSelected = orders.length > 0 && selectedOrderIds.size === orders.length;
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedOrderIds(new Set());
+    } else {
+      setSelectedOrderIds(new Set(orders.map((o) => o.id)));
+    }
+  };
+
+  const toggleSelectOrder = (id: string) => {
+    const newSelected = new Set(selectedOrderIds);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedOrderIds(newSelected);
+  };
+
+  const handleDeleteSelected = async () => {
+    setIsActionPending(true);
+    const res = await deleteCustomerOrderHistory(Array.from(selectedOrderIds));
+    setIsActionPending(false);
+    if (res.success) {
+      setIsBulkDeleteModalOpen(false);
+      setSelectedOrderIds(new Set());
+      fetchOrders();
+    } else {
+      alert(res.error);
+    }
+  };
+
+  const handleClearHistory = async () => {
+    setIsActionPending(true);
+    const res = await clearAllCustomerOrderHistory();
+    setIsActionPending(false);
+    if (res.success) {
+      setIsClearHistoryModalOpen(false);
+      setSelectedOrderIds(new Set());
+      fetchOrders();
+    } else {
+      alert(res.error);
+    }
+  };
 
   if (!isLoaded || loading) {
     return (
@@ -246,7 +297,7 @@ export default function OrdersPage() {
     <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 pb-16">
       {/* Top Header */}
       <div className="border-b border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900 px-4 sm:px-6 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               onClick={() => router.push('/')}
@@ -259,9 +310,34 @@ export default function OrdersPage() {
               <p className="text-xs text-slate-500">Track and manage your recent purchases</p>
             </div>
           </div>
-          <Button variant="outline" size="sm" onClick={() => router.push('/')}>
-            Shop More
-          </Button>
+
+          <div className="flex items-center flex-wrap gap-2">
+            {selectedOrderIds.size > 0 && (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setIsBulkDeleteModalOpen(true)}
+                isLoading={isActionPending}
+                className="gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Selected ({selectedOrderIds.size})
+              </Button>
+            )}
+            {orders.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsClearHistoryModalOpen(true)}
+                isLoading={isActionPending}
+              >
+                Clear All History
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={() => router.push('/')}>
+              Shop More
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -272,129 +348,194 @@ export default function OrdersPage() {
             <div>
               <h3 className="text-lg font-semibold text-slate-900 dark:text-white">No Orders Found</h3>
               <p className="text-sm text-slate-500 mt-1 max-w-xs">
-                You haven't placed any orders yet. Browse our collection to make your first purchase!
+                You haven't placed any orders yet or your order history is clear. Browse our collection to make your first purchase!
               </p>
             </div>
             <Button onClick={() => router.push('/')}>Start Shopping</Button>
           </div>
         ) : (
-          orders.map((order) => (
-            <motion.div
-              key={order.id}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm"
-            >
-              {/* Order Header */}
-              <div className="p-5 sm:p-6 bg-slate-50/50 dark:bg-zinc-800/30 border-b border-slate-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-                  <div>
-                    <span className="text-xs text-slate-400 uppercase tracking-wider block">Order ID</span>
-                    <span className="font-bold text-slate-900 dark:text-white font-mono">
-                      {order.orderNumber}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-xs text-slate-400 uppercase tracking-wider block">Date Placed</span>
-                    <span className="text-slate-600 dark:text-slate-300">
-                      {formatDateTime(order.createdAt)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-xs text-slate-400 uppercase tracking-wider block">Total Amount</span>
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {formatCurrency(order.totalAmount)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-xs text-slate-400 uppercase tracking-wider block">Payment</span>
-                    <span className="text-slate-600 dark:text-slate-300">
-                      {order.paymentMethod || 'Cash on Delivery'}
-                    </span>
-                  </div>
-                </div>
+          <>
+            <div className="flex items-center justify-between pb-1 px-1">
+              <label className="flex items-center gap-2 cursor-pointer select-none text-sm text-slate-600 dark:text-slate-400 font-medium">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleSelectAll}
+                  className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 w-4 h-4 cursor-pointer"
+                />
+                <span>Select All Orders</span>
+              </label>
+              {selectedOrderIds.size > 0 && (
+                <span className="text-xs text-slate-400">
+                  {selectedOrderIds.size} of {orders.length} selected
+                </span>
+              )}
+            </div>
 
-                <div className="flex items-center gap-3">
-                  <CancelOrderButton order={order} onCancelSuccess={fetchOrders} />
-                  <Badge
-                    variant={getStatusBadgeVariant(order.status)}
-                    className="px-3 py-1 text-xs"
-                  >
-                    {order.status}
-                  </Badge>
-                </div>
-              </div>
-
-              {/* Status Stepper */}
-              <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-zinc-800">
-                <StatusStepper status={order.status} />
-              </div>
-
-              {/* Items List */}
-              <div className="p-5 sm:p-6 space-y-4">
-                <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                  Items Ordered ({order.items.reduce((s, i) => s + i.quantity, 0)})
-                </h4>
-                <div className="divide-y divide-slate-100 dark:divide-zinc-800">
-                  {order.items.map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                      <img
-                        src={item.product.images?.[0] || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30'}
-                        alt={item.product.name}
-                        className="w-14 h-14 rounded-lg object-cover border border-slate-100 dark:border-zinc-800 flex-shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
-                          {item.product.name}
-                        </p>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Qty: {item.quantity} × {formatCurrency(item.product.price)}
-                        </p>
-                      </div>
-                      <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {formatCurrency(item.product.price * item.quantity)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Delivery Information Accordion / Card Details */}
-                {(order.shippingAddress || order.customer.phone || order.notes) && (
-                  <div className="mt-4 pt-4 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/20 rounded-xl p-4 text-xs space-y-2 text-slate-600 dark:text-slate-400">
-                    {order.shippingAddress && (
-                      <div className="flex items-start gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
-                        <span>
-                          <strong className="text-slate-700 dark:text-slate-300">Delivery Address: </strong>
-                          {order.shippingAddress}{order.city ? `, ${order.city}` : ''}{order.postalCode ? ` - ${order.postalCode}` : ''}
-                        </span>
-                      </div>
-                    )}
-                    {order.customer.phone && (
-                      <div className="flex items-center gap-2">
-                        <Phone className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                        <span>
-                          <strong className="text-slate-700 dark:text-slate-300">Phone: </strong>
-                          {order.customer.phone}
-                        </span>
-                      </div>
-                    )}
-                    {order.notes && (
-                      <div className="flex items-start gap-2">
-                        <FileText className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
-                        <span>
-                          <strong className="text-slate-700 dark:text-slate-300">Notes: </strong>
-                          {order.notes}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+            {orders.map((order) => (
+              <motion.div
+                key={order.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={cn(
+                  'bg-white dark:bg-zinc-900 border rounded-2xl overflow-hidden shadow-sm transition-colors',
+                  selectedOrderIds.has(order.id)
+                    ? 'border-slate-900 dark:border-slate-400 ring-1 ring-slate-900/10 dark:ring-slate-400/10'
+                    : 'border-slate-200 dark:border-zinc-800'
                 )}
-              </div>
-            </motion.div>
-          ))
+              >
+                {/* Order Header */}
+                <div className="p-5 sm:p-6 bg-slate-50/50 dark:bg-zinc-800/30 border-b border-slate-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <input
+                      type="checkbox"
+                      checked={selectedOrderIds.has(order.id)}
+                      onChange={() => toggleSelectOrder(order.id)}
+                      className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 w-4 h-4 cursor-pointer"
+                    />
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+                      <div>
+                        <span className="text-xs text-slate-400 uppercase tracking-wider block">Order ID</span>
+                        <span className="font-bold text-slate-900 dark:text-white font-mono">
+                          {order.orderNumber}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-xs text-slate-400 uppercase tracking-wider block">Date Placed</span>
+                        <span className="text-slate-600 dark:text-slate-300">
+                          {formatDateTime(order.createdAt)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-xs text-slate-400 uppercase tracking-wider block">Total Amount</span>
+                        <span className="font-bold text-slate-900 dark:text-white">
+                          {formatCurrency(order.totalAmount)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-xs text-slate-400 uppercase tracking-wider block">Payment</span>
+                        <span className="text-slate-600 dark:text-slate-300">
+                          {order.paymentMethod || 'Cash on Delivery'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <CancelOrderButton order={order} onCancelSuccess={fetchOrders} />
+                    <Badge
+                      variant={getStatusBadgeVariant(order.status)}
+                      className="px-3 py-1 text-xs"
+                    >
+                      {order.status}
+                    </Badge>
+                  </div>
+                </div>
+
+                {/* Status Stepper */}
+                <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-zinc-800">
+                  <StatusStepper status={order.status} />
+                </div>
+
+                {/* Items List */}
+                <div className="p-5 sm:p-6 space-y-4">
+                  <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                    Items Ordered ({order.items.reduce((s, i) => s + i.quantity, 0)})
+                  </h4>
+                  <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+                    {order.items.map((item, idx) => (
+                      <div key={idx} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                        <img
+                          src={item.product.images?.[0] || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30'}
+                          alt={item.product.name}
+                          className="w-14 h-14 rounded-lg object-cover border border-slate-100 dark:border-zinc-800 flex-shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                            {item.product.name}
+                          </p>
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            Qty: {item.quantity} × {formatCurrency(item.product.price)}
+                          </p>
+                        </div>
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {formatCurrency(item.product.price * item.quantity)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Delivery Information Accordion / Card Details */}
+                  {(order.shippingAddress || order.customer.phone || order.notes) && (
+                    <div className="mt-4 pt-4 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/20 rounded-xl p-4 text-xs space-y-2 text-slate-600 dark:text-slate-400">
+                      {order.shippingAddress && (
+                        <div className="flex items-start gap-2">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
+                          <span>
+                            <strong className="text-slate-700 dark:text-slate-300">Delivery Address: </strong>
+                            {order.shippingAddress}{order.city ? `, ${order.city}` : ''}{order.postalCode ? ` - ${order.postalCode}` : ''}
+                          </span>
+                        </div>
+                      )}
+                      {order.customer.phone && (
+                        <div className="flex items-center gap-2">
+                          <Phone className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                          <span>
+                            <strong className="text-slate-700 dark:text-slate-300">Phone: </strong>
+                            {order.customer.phone}
+                          </span>
+                        </div>
+                      )}
+                      {order.notes && (
+                        <div className="flex items-start gap-2">
+                          <FileText className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
+                          <span>
+                            <strong className="text-slate-700 dark:text-slate-300">Notes: </strong>
+                            {order.notes}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            ))}
+          </>
         )}
       </div>
+
+      {/* Confirmation Modals */}
+      <Modal
+        isOpen={isBulkDeleteModalOpen}
+        onClose={() => setIsBulkDeleteModalOpen(false)}
+        title="Remove Selected Orders from History"
+        description={`Are you sure you want to remove ${selectedOrderIds.size} selected order(s) from your order history? They will no longer appear in your purchase tracking.`}
+      >
+        <div className="flex justify-end gap-3 mt-6">
+          <Button variant="ghost" onClick={() => setIsBulkDeleteModalOpen(false)} disabled={isActionPending}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={handleDeleteSelected} isLoading={isActionPending}>
+            Yes, Remove
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={isClearHistoryModalOpen}
+        onClose={() => setIsClearHistoryModalOpen(false)}
+        title="Clear All Order History"
+        description="Are you sure you want to clear your entire order history? All past orders will be removed from your view."
+      >
+        <div className="flex justify-end gap-3 mt-6">
+          <Button variant="ghost" onClick={() => setIsClearHistoryModalOpen(false)} disabled={isActionPending}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={handleClearHistory} isLoading={isActionPending}>
+            Yes, Clear All
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -22,6 +22,7 @@ import {
   createOrder as createOrderAction,
 } from '@/app/actions/ecommerce';
 import { validateCouponCode } from '@/app/actions/coupons';
+import { getCategories } from '@/app/actions/categories';
 
 interface StoreContextType {
   // Navigation & Theme
@@ -31,6 +32,9 @@ interface StoreContextType {
   setAdminTab: (tab: AdminTab) => void;
   theme: Theme;
   setTheme: (theme: Theme) => void;
+
+  categories: any[];
+  refreshCategories: () => Promise<void>;
 
   // Catalog
   products: Product[];
@@ -109,6 +113,7 @@ export const StoreProvider: React.FC<{
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountType: 'percentage' | 'fixed'; discountValue: number } | null>(null);
   const [orders, setOrders] = useState<Order[]>(initialOrders || []);
+  const [categories, setCategories] = useState<any[]>([]);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(!initialProducts);
 
@@ -174,11 +179,22 @@ export const StoreProvider: React.FC<{
   const refreshOrders = async () => {
     try {
       const fetched = await getOrdersAction();
-      if (fetched && fetched.length > 0) {
+      if (fetched) {
         setOrders(fetched);
       }
     } catch (e) {
       console.error('Failed to refresh orders:', e);
+    }
+  };
+
+  const refreshCategories = async () => {
+    try {
+      const fetched = await getCategories();
+      if (fetched) {
+        setCategories(fetched);
+      }
+    } catch (e) {
+      console.error('Failed to refresh categories:', e);
     }
   };
 
@@ -195,6 +211,7 @@ export const StoreProvider: React.FC<{
     } else {
       refreshOrders();
     }
+    refreshCategories();
   }, [initialProducts, initialOrders]);
 
   // Product Operations (Optimistic + Server Action)
@@ -376,6 +393,8 @@ export const StoreProvider: React.FC<{
         setAdminTab,
         theme,
         setTheme,
+        categories,
+        refreshCategories,
         products,
         addProduct,
         updateProduct,
