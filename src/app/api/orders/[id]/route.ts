@@ -7,7 +7,8 @@ import { MOCK_ORDERS } from '@/data/mockData';
 
 const isDbConfigured = () => !!process.env.DATABASE_URL;
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const { userId } = await auth();
 
@@ -18,7 +19,6 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       );
     }
 
-    const { id } = params;
     const body = await req.json().catch(() => ({}));
     const newStatus = body.status || 'Cancelled';
 
@@ -52,12 +52,13 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
     return NextResponse.json({ success: true, message: `Order marked as ${newStatus}.` });
   } catch (error: any) {
-    console.error(`Error in PATCH /api/orders/${params.id}:`, error);
+    console.error(`Error in PATCH /api/orders/${id}:`, error);
     return NextResponse.json({ success: false, error: 'Failed to update order status.' }, { status: 500 });
   }
 }
 
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const { userId } = await auth();
 
@@ -65,7 +66,6 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       return NextResponse.json({ success: false, message: 'Authentication required.' }, { status: 401 });
     }
 
-    const { id } = params;
     if (!isDbConfigured()) {
       const mockOrder = MOCK_ORDERS.find(o => o.id === id);
       return NextResponse.json(mockOrder || null);
@@ -120,7 +120,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 
     return NextResponse.json({ success: true, order: mappedOrder });
   } catch (error: any) {
-    console.error(`Error in GET /api/orders/${params.id}:`, error);
+    console.error(`Error in GET /api/orders/${id}:`, error);
     return NextResponse.json({ success: false, error: 'Failed to retrieve order.' }, { status: 500 });
   }
 }
