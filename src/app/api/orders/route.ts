@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { db } from '@/db';
 import { orders, orderItems, products } from '@/db/schema';
-import { desc, eq, and, or } from 'drizzle-orm';
+import { desc, eq, and, or, inArray } from 'drizzle-orm';
 import { MOCK_ORDERS } from '@/data/mockData';
+import { clearAllCustomerOrderHistory, deleteCustomerOrderHistory } from '@/app/actions/orders';
 
 const isDbConfigured = () => !!process.env.DATABASE_URL;
 
@@ -40,37 +41,48 @@ export async function GET(req: Request) {
       orderBy: desc(orders.createdAt),
     });
 
-    const mappedOrders = rawOrders.map((o) => ({
-      id: o.id,
-      orderNumber: o.orderNumber,
-      status: o.status,
-      paymentStatus: o.paymentStatus,
-      paymentMethod: o.paymentMethod,
-      totalAmount: parseFloat(o.totalAmount),
-      total: parseFloat(o.totalAmount),
-      subtotal: (o.items || []).reduce((acc, item) => acc + (parseFloat(item.priceAtTime) * item.quantity), 0),
-      createdAt: o.createdAt.toISOString(),
-      shippingAddress: {
-        fullName: o.customerName,
-        phone: o.customerPhone,
-        address: o.shippingAddress,
-        city: o.city,
-        postalCode: o.postalCode,
-        notes: o.notes,
-      },
-      customer: {
-        name: o.customerName,
-        email: o.customerEmail,
-        phone: o.customerPhone,
-      },
-      items: (o.items || []).map((item) => ({
-        productId: item.productId,
-        title: item.product?.name || 'Luxury Item',
-        price: parseFloat(item.priceAtTime),
-        quantity: item.quantity,
-        image: item.product?.images?.[0] || 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&q=80',
-      })),
-    }));
+    const mappedOrders = rawOrders.map((o) => {
+      const parsedTotal = parseFloat(o.totalAmount || '0') || 0;
+      const computedSubtotal = (o.items || []).reduce(
+        (acc, item) => acc + (parseFloat(item.priceAtTime || '0') * (item.quantity || 1)),
+        0
+      );
+      const grandTotal = parsedTotal > 0 ? parsedTotal : computedSubtotal;
+
+      return {
+        id: o.id,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        paymentStatus: o.paymentStatus,
+        paymentMethod: o.paymentMethod,
+        totalAmount: grandTotal,
+        total_amount: grandTotal,
+        total: grandTotal,
+        grandTotal: grandTotal,
+        subtotal: computedSubtotal,
+        createdAt: o.createdAt.toISOString(),
+        shippingAddress: {
+          fullName: o.customerName,
+          phone: o.customerPhone,
+          address: o.shippingAddress,
+          city: o.city,
+          postalCode: o.postalCode,
+          notes: o.notes,
+        },
+        customer: {
+          name: o.customerName,
+          email: o.customerEmail,
+          phone: o.customerPhone,
+        },
+        items: (o.items || []).map((item) => ({
+          productId: item.productId,
+          title: item.product?.name || 'Luxury Item',
+          price: parseFloat(item.priceAtTime || '0') || 0,
+          quantity: item.quantity,
+          image: item.product?.images?.[0] || 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&q=80',
+        })),
+      };
+    });
 
     return NextResponse.json({ success: true, orders: mappedOrders });
   } catch (error: any) {
@@ -196,3 +208,52 @@ export async function POST(req: Request) {
     );
   }
 }
+
+export async function DELETE(req: Request) {
+  try {
+    const { userId } = await auth();
+
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, message: 'Authentication required.' },
+        { status: 401 }
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    const clearAll = searchParams.get('all') === 'true';
+    const orderId = searchParams.get('id');
+    const orderIdsParam = searchParams.get('ids');
+
+    if (clearAll) {
+      const result = await clearAllCustomerOrderHistory();
+      if (!result.success) {
+        return NextResponse.json({ success: false, error: result.error }, { status: 500 });
+      }
+      return NextResponse.json({ success: true, message: 'All orders cleared from history.' });
+    }
+
+    const targetIds = orderIdsParam ? orderIdsParam.split(',').map((s) => s.trim()).filter(Boolean) : (orderId ? [orderId] : []);
+
+    if (targetIds.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'No order IDs provided.' },
+        { status: 400 }
+      );
+    }
+
+    const result = await deleteCustomerOrderHistory(targetIds);
+    if (!result.success) {
+      return NextResponse.json({ success: false, error: result.error }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true, message: 'Order(s) removed from history.' });
+  } catch (error: any) {
+    console.error('Error in DELETE /api/orders:', error);
+    return NextResponse.json(
+      { success: false, error: error.message || 'Failed to delete order history.' },
+      { status: 500 }
+    );
+  }
+}
+

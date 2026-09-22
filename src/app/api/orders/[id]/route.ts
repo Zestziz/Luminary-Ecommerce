@@ -4,8 +4,36 @@ import { db } from '@/db';
 import { orders } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { MOCK_ORDERS } from '@/data/mockData';
+import { deleteCustomerOrderHistory } from '@/app/actions/orders';
 
 const isDbConfigured = () => !!process.env.DATABASE_URL;
+
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  try {
+    const { userId } = await auth();
+
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, message: 'Authentication required.' },
+        { status: 401 }
+      );
+    }
+
+    const result = await deleteCustomerOrderHistory([id]);
+    if (!result.success) {
+      return NextResponse.json({ success: false, error: result.error }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true, message: `Order ${id} removed from history.` });
+  } catch (error: any) {
+    console.error(`Error in DELETE /api/orders/${id}:`, error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to delete order from history.' },
+      { status: 500 }
+    );
+  }
+}
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -86,15 +114,21 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       return NextResponse.json({ success: false, message: 'Order not found.' }, { status: 404 });
     }
 
+    const parsedTotal = parseFloat(order.totalAmount || '0') || 0;
+    const computedSubtotal = (order.items || []).reduce((acc, item) => acc + (parseFloat(item.priceAtTime || '0') * item.quantity), 0);
+    const grandTotal = parsedTotal > 0 ? parsedTotal : computedSubtotal;
+
     const mappedOrder = {
       id: order.id,
       orderNumber: order.orderNumber,
       status: order.status,
       paymentStatus: order.paymentStatus,
       paymentMethod: order.paymentMethod,
-      totalAmount: parseFloat(order.totalAmount),
-      total: parseFloat(order.totalAmount),
-      subtotal: (order.items || []).reduce((acc, item) => acc + (parseFloat(item.priceAtTime) * item.quantity), 0),
+      totalAmount: grandTotal,
+      total_amount: grandTotal,
+      total: grandTotal,
+      grandTotal: grandTotal,
+      subtotal: computedSubtotal,
       createdAt: order.createdAt.toISOString(),
       shippingAddress: {
         fullName: order.customerName,
@@ -112,7 +146,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       items: (order.items || []).map((item) => ({
         productId: item.productId,
         title: item.product?.name || 'Luxury Item',
-        price: parseFloat(item.priceAtTime),
+        price: parseFloat(item.priceAtTime || '0') || 0,
         quantity: item.quantity,
         image: item.product?.images?.[0] || 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&q=80',
       })),
