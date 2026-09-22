@@ -397,6 +397,16 @@ export async function submitCheckout(data: CheckoutData) {
     const orderNumber = `#${Math.floor(1000 + Math.random() * 9000)}`;
 
     if (isDbConfigured()) {
+      // Upsert products to satisfy foreign keys
+      for (const item of data.items) {
+        await db.insert(products).values({
+          id: item.productId,
+          name: item.name || `Product ${item.productId}`,
+          sku: `SKU-${item.productId}-${Date.now()}`,
+          price: item.price.toString(),
+        }).onConflictDoNothing();
+      }
+
       await db.insert(orders).values({
         id: orderId,
         userId: data.userId,
