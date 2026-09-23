@@ -6,12 +6,7 @@ export async function GET() {
     const active = await getActiveCoupon();
 
     if (!active) {
-      return NextResponse.json({
-        code: 'APPDEMO',
-        discount: 10,
-        discountType: 'percentage',
-        description: 'Exclusive 10% privilege discount on all creations',
-      });
+      return NextResponse.json(null);
     }
 
     return NextResponse.json({
@@ -22,9 +17,6 @@ export async function GET() {
     });
   } catch (error: any) {
     console.error('Error in /api/coupons/active:', error);
-    return NextResponse.json(
-      { code: 'APPDEMO', discount: 10, discountType: 'percentage', description: 'Exclusive 10% privilege discount' },
-      { status: 200 }
-    );
+    return NextResponse.json(null, { status: 500 });
   }
 }
