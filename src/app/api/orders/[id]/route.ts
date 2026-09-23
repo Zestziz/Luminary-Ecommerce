@@ -1,12 +1,21 @@
 import { NextResponse } from 'next/server';
-import { auth, currentUser } from '@clerk/nextjs/server';
+import { auth } from '@clerk/nextjs/server';
 import { db } from '@/db';
 import { orders } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { MOCK_ORDERS } from '@/data/mockData';
 import { deleteCustomerOrderHistory } from '@/app/actions/orders';
+import { updateOrderStatus } from '@/app/actions/ecommerce';
 
 const isDbConfigured = () => !!process.env.DATABASE_URL;
+
+async function verifyAdmin() {
+  const { sessionClaims } = await auth();
+  const role = (sessionClaims?.metadata as any)?.role ||
+               (sessionClaims?.publicMetadata as any)?.role ||
+               (sessionClaims as any)?.role;
+  return role === 'admin';
+}
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -48,13 +57,31 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
 
     const body = await req.json().catch(() => ({}));
-    const newStatus = body.status || 'Cancelled';
+    const newStatus = body.status;
+
+    if (!newStatus) {
+      return NextResponse.json({ success: false, message: 'Status is required.' }, { status: 400 });
+    }
+
+    const isAdmin = await verifyAdmin();
+
+    if (isAdmin) {
+      const result = await updateOrderStatus(id, newStatus);
+      if (!result.success) {
+        return NextResponse.json({ success: false, error: result.error }, { status: 500 });
+      }
+      return NextResponse.json({ success: true, message: `Order status updated to ${newStatus}.` });
+    }
 
     if (!isDbConfigured()) {
       return NextResponse.json({ success: true, message: 'Mock order cancelled.' });
     }
 
-    // Only allow cancelling if order is Pending or Confirmed
+    // Regular users: Only allow cancelling if order is Pending or Confirmed
+    if (newStatus !== 'Cancelled') {
+      return NextResponse.json({ success: false, message: 'Unauthorized status change.' }, { status: 403 });
+    }
+
     const [order] = await db
       .select({ status: orders.status })
       .from(orders)
@@ -65,20 +92,18 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ success: false, message: 'Order not found.' }, { status: 404 });
     }
 
-    if (newStatus === 'Cancelled') {
-      if (order.status !== 'Pending' && order.status !== 'Confirmed') {
-        return NextResponse.json(
-          { success: false, message: 'Only Pending or Confirmed orders can be cancelled.' },
-          { status: 400 }
-        );
-      }
+    if (order.status !== 'Pending' && order.status !== 'Confirmed') {
+      return NextResponse.json(
+        { success: false, message: 'Only Pending or Confirmed orders can be cancelled.' },
+        { status: 400 }
+      );
     }
 
     await db.update(orders)
-      .set({ status: newStatus })
+      .set({ status: 'Cancelled' })
       .where(and(eq(orders.id, id), eq(orders.userId, userId)));
 
-    return NextResponse.json({ success: true, message: `Order marked as ${newStatus}.` });
+    return NextResponse.json({ success: true, message: 'Order marked as Cancelled.' });
   } catch (error: any) {
     console.error(`Error in PATCH /api/orders/${id}:`, error);
     return NextResponse.json({ success: false, error: 'Failed to update order status.' }, { status: 500 });
