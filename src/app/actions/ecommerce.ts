@@ -224,24 +224,36 @@ function mapRawOrder(o: any): Order {
       email: o.customerEmail,
       phone: o.customerPhone || undefined,
     },
-    items: (o.items || []).map((item: any) => ({
-      product: {
-        id: item.product.id,
-        name: item.product.name,
-        sku: item.product.sku,
-        category: item.product.category || 'Uncategorized',
-        price: parseFloat(item.priceAtTime),
-        rating: parseFloat(item.product.rating || '0'),
-        reviewCount: item.product.reviewCount || 0,
-        stock: item.product.stock,
-        description: item.product.description || '',
-        images: item.product.images || [],
-        tags: item.product.tags || [],
-        isFeatured: item.product.isFeatured || false,
-        createdAt: item.product.createdAt.toISOString(),
-      },
-      quantity: item.quantity,
-    })),
+    items: (o.items || []).map((item: any) => {
+      const prod = item.product || {};
+      const unitPrice = parseFloat(item.priceAtTime || prod.price || '0') || 0;
+      const images = Array.isArray(prod.images) ? prod.images : ['https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&q=80'];
+      const primaryImage = images[0] || 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&q=80';
+      const title = prod.name || 'Luxury Item';
+
+      return {
+        productId: item.productId || prod.id,
+        title,
+        price: unitPrice,
+        image: primaryImage,
+        quantity: item.quantity,
+        product: {
+          id: prod.id,
+          name: title,
+          sku: prod.sku,
+          category: prod.category || 'Uncategorized',
+          price: unitPrice,
+          rating: parseFloat(prod.rating || '0'),
+          reviewCount: prod.reviewCount || 0,
+          stock: prod.stock,
+          description: prod.description || '',
+          images,
+          tags: prod.tags || [],
+          isFeatured: prod.isFeatured || false,
+          createdAt: prod.createdAt ? (typeof prod.createdAt === 'string' ? prod.createdAt : prod.createdAt.toISOString?.() || new Date().toISOString()) : new Date().toISOString(),
+        },
+      };
+    }),
     totalAmount: parseFloat(o.totalAmount),
     status: o.status as OrderStatus,
     paymentStatus: o.paymentStatus as any,
