@@ -208,13 +208,13 @@ export function ProductReviewSection({
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-zinc-700 flex items-center justify-center overflow-hidden">
                     {r.userAvatar ? (
-                      <img src={r.userAvatar} alt={r.userName} className="w-full h-full object-cover" />
+                      <img src={r.userAvatar} alt={r.userName || 'User'} className="w-full h-full object-cover" />
                     ) : (
                       <User className="w-4 h-4 text-slate-500" />
                     )}
                   </div>
                   <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {r.userName}
+                    {r.userName || 'Verified Buyer'}
                   </span>
                 </div>
                 <span className="text-xs text-slate-400">

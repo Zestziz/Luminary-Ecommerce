@@ -417,7 +417,7 @@ export function ProductQuickViewModal() {
                                 )}
                               </div>
                               <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                                {rev.userName}
+                                {rev.userName || 'Verified Buyer'}
                               </span>
                             </div>
 
@@ -444,6 +444,13 @@ export function ProductQuickViewModal() {
                             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                               {rev.comment}
                             </p>
+                          )}
+
+                          {rev.adminReply && (
+                            <div className="mt-2 pl-2.5 border-l-2 border-amber-400 bg-amber-50/60 dark:bg-amber-950/20 rounded-r-lg p-2.5">
+                              <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mb-0.5">Response from Luminary</p>
+                              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{rev.adminReply}</p>
+                            </div>
                           )}
                         </div>
                       ))}
