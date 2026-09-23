@@ -10,7 +10,7 @@ async function verifyAdmin() {
   return role === 'admin';
 }
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await verifyAdmin())) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
 
   const resolvedParams = await params;
