@@ -61,12 +61,29 @@ export async function getCategories() {
       .groupBy(categories.id, categories.name, categories.slug, categories.createdAt)
       .orderBy(categories.name);
 
-    return allCategories.map((c) => ({
-      ...c,
-      name: toTitleCase(c.name),
-      createdAt: c.createdAt.toISOString(),
-      productCount: Number(c.productCount || 0),
-    }));
+    const dedupedCategories: any[] = [];
+    const slugMap = new Map();
+
+    for (const item of allCategories) {
+        const titleCasedName = toTitleCase(item.name);
+        const slug = item.slug;
+        const count = Number(item.productCount || 0);
+
+        if (slugMap.has(slug)) {
+            const existing = slugMap.get(slug);
+            existing.productCount += count;
+        } else {
+            const newItem = {
+                ...item,
+                name: titleCasedName,
+                createdAt: item.createdAt.toISOString(),
+                productCount: count,
+            };
+            slugMap.set(slug, newItem);
+            dedupedCategories.push(newItem);
+        }
+    }
+    return dedupedCategories;
   } catch (error) {
     console.error('Error fetching categories:', error);
     return [];
@@ -80,7 +97,7 @@ export async function createCategory(formData: { name: string }) {
       return { success: false, error: 'Forbidden: Admin access required.' };
     }
 
-    const name = formData.name.trim();
+    const name = toTitleCase(formData.name.trim());
     if (!name) {
       return { success: false, error: 'Category name is required.' };
     }
