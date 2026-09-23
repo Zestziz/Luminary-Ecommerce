@@ -5,7 +5,7 @@ import { cache } from 'react';
 import { db } from '@/db';
 import { reviews, products } from '@/db/schema';
 import { eq, desc } from 'drizzle-orm';
-import { auth } from '@clerk/nextjs/server';
+import { auth, currentUser } from '@clerk/nextjs/server';
 import { Review } from '@/types/ecommerce';
 
 const isDbConfigured = () => !!process.env.DATABASE_URL;
@@ -20,10 +20,12 @@ export const getAllReviews = cache(async function getAllReviews(): Promise<Revie
       id: r.id,
       productId: r.productId,
       userId: r.userId,
-      userName: r.userName,
+      userName: r.userName || 'Verified Buyer',
       userAvatar: r.userAvatar,
       rating: r.rating,
       comment: r.comment,
+      adminReply: r.adminReply || null,
+      adminRepliedAt: r.adminRepliedAt instanceof Date ? r.adminRepliedAt.toISOString() : (r.adminRepliedAt ? String(r.adminRepliedAt) : null),
       createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
     }));
   } catch (error) {
@@ -43,10 +45,12 @@ export const getProductReviews = cache(async function getProductReviews(productI
       id: r.id,
       productId: r.productId,
       userId: r.userId,
-      userName: r.userName,
+      userName: r.userName || 'Verified Buyer',
       userAvatar: r.userAvatar,
       rating: r.rating,
       comment: r.comment,
+      adminReply: r.adminReply || null,
+      adminRepliedAt: r.adminRepliedAt instanceof Date ? r.adminRepliedAt.toISOString() : (r.adminRepliedAt ? String(r.adminRepliedAt) : null),
       createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
     }));
   } catch (error) {
@@ -72,11 +76,31 @@ export async function submitReview(data: {
     }
 
     const id = `rev_${Date.now()}`;
-    let userDisplayName = 'Customer';
-    if (sessionClaims?.firstName || sessionClaims?.lastName) {
-      userDisplayName = `${sessionClaims.firstName || ''} ${sessionClaims.lastName || ''}`.trim();
-    } else if (sessionClaims?.fullName) {
-      userDisplayName = sessionClaims.fullName as string;
+    let userDisplayName = 'Verified Buyer';
+    let userAvatar: string | null = null;
+
+    try {
+      const user = await currentUser();
+      if (user) {
+        if (user.firstName || user.lastName) {
+          userDisplayName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
+        } else if (user.username) {
+          userDisplayName = user.username;
+        } else if (user.emailAddresses?.[0]?.emailAddress) {
+          userDisplayName = user.emailAddresses[0].emailAddress.split('@')[0];
+        }
+        userAvatar = user.imageUrl || null;
+      }
+    } catch {
+      // Fallback to session claims if currentUser fails
+    }
+
+    if (userDisplayName === 'Verified Buyer') {
+      if (sessionClaims?.firstName || sessionClaims?.lastName) {
+        userDisplayName = `${sessionClaims.firstName || ''} ${sessionClaims.lastName || ''}`.trim();
+      } else if (sessionClaims?.fullName) {
+        userDisplayName = sessionClaims.fullName as string;
+      }
     }
 
     if (isDbConfigured()) {
@@ -85,6 +109,7 @@ export async function submitReview(data: {
         productId: data.productId,
         userId,
         userName: userDisplayName,
+        userAvatar,
         rating: data.rating,
         comment: data.comment,
       });
@@ -118,14 +143,75 @@ export async function submitReview(data: {
         productId: data.productId,
         userId,
         userName: userDisplayName,
+        userAvatar,
         rating: data.rating,
         comment: data.comment,
+        adminReply: null,
+        adminRepliedAt: null,
         createdAt: new Date().toISOString(),
       },
     };
   } catch (error) {
     console.error('Error submitting review:', error);
     return { success: false, error: (error as Error).message || 'Failed to submit review' };
+  }
+}
+
+export async function updateAdminReply(reviewId: string, reply: string) {
+  const { userId, sessionClaims } = await auth();
+
+  if (!userId) return { success: false, error: 'Unauthorized' };
+
+  const role = (sessionClaims?.metadata as any)?.role ||
+               (sessionClaims?.publicMetadata as any)?.role ||
+               (sessionClaims as any)?.role;
+
+  if (role !== 'admin') {
+    return { success: false, error: 'Admin privileges required' };
+  }
+
+  try {
+    const trimmedReply = reply.trim();
+    const replyVal = trimmedReply.length > 0 ? trimmedReply : null;
+    const repliedAtVal = replyVal ? new Date() : null;
+
+    let productId = '';
+
+    if (isDbConfigured()) {
+      const existing = await db.query.reviews.findFirst({
+        where: eq(reviews.id, reviewId),
+      });
+
+      if (!existing) {
+        return { success: false, error: 'Review not found' };
+      }
+
+      productId = existing.productId;
+
+      await db
+        .update(reviews)
+        .set({
+          adminReply: replyVal,
+          adminRepliedAt: repliedAtVal,
+        })
+        .where(eq(reviews.id, reviewId));
+    }
+
+    revalidatePath('/');
+    if (productId) {
+      revalidatePath(`/products/${productId}`);
+    }
+    revalidatePath('/admin/reviews');
+    revalidatePath('/admin/inventory');
+
+    return {
+      success: true,
+      adminReply: replyVal,
+      adminRepliedAt: repliedAtVal ? repliedAtVal.toISOString() : null,
+    };
+  } catch (error) {
+    console.error('Error updating admin reply:', error);
+    return { success: false, error: (error as Error).message || 'Failed to update admin reply' };
   }
 }
 

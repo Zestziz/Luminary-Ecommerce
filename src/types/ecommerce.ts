@@ -36,6 +36,8 @@ export interface Review {
   userAvatar?: string | null;
   rating: number;
   comment: string;
+  adminReply?: string | null;
+  adminRepliedAt?: string | null;
   createdAt: string;
 }
 

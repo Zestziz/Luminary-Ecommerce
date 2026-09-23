@@ -238,6 +238,13 @@ export function ProductReviewSection({
               <p className="text-sm text-slate-600 dark:text-slate-300">
                 {r.comment}
               </p>
+
+              {r.adminReply && (
+                <div className="mt-3 pl-3 border-l-2 border-amber-400 bg-amber-50/60 dark:bg-amber-950/20 rounded-r-lg p-3">
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mb-1">Response from Luminary</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{r.adminReply}</p>
+                </div>
+              )}
             </div>
           ))
         )}

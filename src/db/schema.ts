@@ -54,6 +54,8 @@ export const reviews = pgTable('reviews', {
   userAvatar: text('user_avatar'),
   rating: integer('rating').notNull(),
   comment: text('comment').notNull(),
+  adminReply: text('admin_reply'),
+  adminRepliedAt: timestamp('admin_replied_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => {
   return {
