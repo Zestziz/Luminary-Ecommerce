@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCoupons, createCoupon } from '@/app/actions/coupons';
+import { getCoupons, createCoupon, updateCoupon } from '@/app/actions/coupons';
 import { auth } from '@clerk/nextjs/server';
 
 async function verifyAdmin() {
@@ -20,5 +20,14 @@ export async function POST(req: Request) {
   if (!(await verifyAdmin())) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   const body = await req.json();
   const result = await createCoupon(body);
+  return NextResponse.json(result);
+}
+
+export async function PATCH(req: Request) {
+  if (!(await verifyAdmin())) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+  const body = await req.json();
+  const { id, ...updates } = body;
+  if (!id) return NextResponse.json({ error: 'Missing coupon id' }, { status: 400 });
+  const result = await updateCoupon(id, updates);
   return NextResponse.json(result);
 }
